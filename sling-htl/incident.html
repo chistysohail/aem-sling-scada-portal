@@ -7,17 +7,27 @@
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
   <div data-sly-use.incident="com.scada.models.ScadaIncidentModel">
+    <div style="max-width: 640px; margin: 0 auto 14px auto;">
+      <a href="/content/scada/incidents.html" style="color: #334155; font-size: 13px; font-weight: 600; text-decoration: none;">&larr; Back to SCADA Incident Dashboard</a>
+    </div>
     <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); overflow: hidden; border: 1px solid #e2e8f0;">
-      <div data-sly-test="${incident.escalated}" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
-        ESCALATED — Immediate Action Required
+      <div data-sly-test="${incident.dispatched}" style="background-color: #16a34a; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+        DISPATCHED<span data-sly-test="${incident.dispatchedTo}"> &mdash; Crew Assigned: ${incident.dispatchedTo}</span>
       </div>
-      <div style="background-color: #0f172a; color: #f8fafc; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px;">
+      <div data-sly-test="${incident.escalated && !incident.dispatched}" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+        ESCALATED &mdash; Immediate Action Required
+      </div>
+      <div style="background-color: #0f172a; color: #f8fafc; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
         <div>
           <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px;">SCADA Incident</div>
           <h1 style="margin: 0; font-size: 20px; font-weight: 700; color: #ffffff;">${incident.assetId}</h1>
         </div>
-        <span data-sly-test="${incident.escalated}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
-        <span data-sly-test="${!incident.escalated}" style="display: inline-block; background-color: #475569; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span data-sly-test="${incident.dispatched}" style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
+          <span data-sly-test="${!incident.dispatched}" style="display: inline-block; background-color: #d97706; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
+          <span data-sly-test="${incident.escalated}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
+          <span data-sly-test="${!incident.escalated}" style="display: inline-block; background-color: #475569; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
+        </div>
       </div>
       <div style="padding: 24px;">
         <div style="margin-bottom: 20px;">
@@ -28,12 +38,91 @@
           <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 6px;">Alert Message</div>
           <div style="font-size: 16px; font-weight: 600; color: #0f172a; line-height: 1.5;">${incident.alertMessage}</div>
         </div>
-        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; border-radius: 6px; padding: 16px;">
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; border-radius: 6px; padding: 16px; margin-bottom: 20px;">
           <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 8px;">AI Recommended SOP</div>
           <div style="font-size: 14px; color: #334155; line-height: 1.6;">${incident.aiSop}</div>
+        </div>
+
+        <div data-sly-test="${incident.dispatched}" style="background-color: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 6px; padding: 16px;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">DISPATCHED</span>
+            <span style="font-size: 14px; font-weight: 600; color: #166534;">Field crew dispatched<span data-sly-test="${incident.dispatchedTo}">: ${incident.dispatchedTo}</span></span>
+          </div>
+        </div>
+
+        <div data-sly-test="${!incident.dispatched}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 10px;">Field Crew Dispatch</div>
+          <form id="dispatch-form" data-resource-path="${resource.path}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+            <label for="crew-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;">Field Crew</label>
+            <input
+              id="crew-input"
+              name="dispatchedTo"
+              type="text"
+              value="Ops Team Alpha"
+              placeholder="Ops Team Alpha"
+              required
+              style="flex: 1 1 220px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; background-color: #ffffff;"
+            />
+            <button
+              id="dispatch-btn"
+              type="submit"
+              style="padding: 10px 18px; background-color: #16a34a; color: #ffffff; border: none; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer;"
+            >Dispatch Field Crew</button>
+          </form>
+          <div id="dispatch-feedback" role="status" aria-live="polite" style="margin-top: 8px; font-size: 13px; color: #475569;"></div>
         </div>
       </div>
     </div>
   </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('dispatch-form');
+      if (!form) {
+        return;
+      }
+      var crewInput = document.getElementById('crew-input');
+      var dispatchBtn = document.getElementById('dispatch-btn');
+      var feedback = document.getElementById('dispatch-feedback');
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var crew = (crewInput.value || '').trim();
+        if (!crew) {
+          feedback.textContent = 'Please enter a field crew name.';
+          feedback.style.color = '#dc2626';
+          return;
+        }
+
+        dispatchBtn.disabled = true;
+        dispatchBtn.textContent = 'Dispatching...';
+        feedback.textContent = '';
+
+        var resourcePath = form.getAttribute('data-resource-path') || window.location.pathname.replace(/\.html$/, '');
+        var params = new URLSearchParams();
+        params.set('status', 'DISPATCHED');
+        params.set('dispatchedTo', crew);
+
+        fetch(resourcePath, {
+          method: 'POST',
+          body: params,
+          credentials: 'same-origin',
+          headers: {
+            'Accept': 'application/json'
+          }
+        }).then(function (response) {
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+          window.location.reload();
+        }).catch(function (error) {
+          dispatchBtn.disabled = false;
+          dispatchBtn.textContent = 'Dispatch Field Crew';
+          feedback.style.color = '#dc2626';
+          feedback.innerHTML = 'Dispatch failed (' + error.message + '). Make sure you are <a href="/system/sling/form/login?resource=' + encodeURIComponent(window.location.pathname) + '" style="color: #0f172a; font-weight: 600;">signed in to Apache Sling</a>.';
+        });
+      });
+    })();
+  </script>
 </body>
 </html>

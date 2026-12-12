@@ -1,6 +1,7 @@
 package com.scada.models;
 
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.models.annotations.Default;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Exporter;
 import org.apache.sling.models.annotations.Model;
@@ -26,6 +27,14 @@ public class ScadaIncidentModel {
     @ValueMapValue
     private String aiSop;
 
+    @ValueMapValue
+    @Default(values = "OPEN")
+    private String status;
+
+    @ValueMapValue
+    @Default(values = "")
+    private String dispatchedTo;
+
     public String getAssetId() {
         return assetId;
     }
@@ -40,6 +49,18 @@ public class ScadaIncidentModel {
 
     public String getAiSop() {
         return aiSop;
+    }
+
+    public String getStatus() {
+        return (status == null || status.isBlank()) ? "OPEN" : status;
+    }
+
+    public String getDispatchedTo() {
+        return dispatchedTo == null ? "" : dispatchedTo;
+    }
+
+    public boolean isDispatched() {
+        return "DISPATCHED".equalsIgnoreCase(getStatus());
     }
 
     public String getPriorityLevel() {

@@ -70,6 +70,7 @@
     }
     .stat-pill.critical .stat-value { color: #f87171; }
     .stat-pill.warning .stat-value { color: #fbbf24; }
+    .stat-pill.dispatched .stat-value { color: #4ade80; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -162,6 +163,36 @@
       color: #64748b;
       margin-top: 2px;
     }
+    .badge-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .status-badge {
+      display: inline-block;
+      background-color: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .incident-card[data-status="DISPATCHED"] .status-badge {
+      background-color: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .dispatched-crew {
+      font-size: 12px;
+      font-weight: 600;
+      color: #166534;
+      margin: 0 0 10px 0;
+    }
     .severity-badge {
       display: inline-block;
       background-color: #475569;
@@ -248,6 +279,10 @@
           <div class="stat-label">Warning</div>
           <div class="stat-value" id="stat-warning">0</div>
         </div>
+        <div class="stat-pill dispatched">
+          <div class="stat-label">Dispatched</div>
+          <div class="stat-value" id="stat-dispatched">0</div>
+        </div>
       </div>
     </header>
 
@@ -261,15 +296,19 @@
     </div>
 
     <main class="card-grid" id="incident-grid" data-sly-list.child="${resource.listChildren}">
-      <article class="incident-card" data-severity="${child.valueMap.severity}">
+      <article class="incident-card" data-severity="${child.valueMap.severity}" data-status="${child.valueMap.status || 'OPEN'}">
         <div class="card-body">
           <div class="card-top">
             <div>
               <h2 class="asset-id">${child.valueMap.assetId}</h2>
               <div class="incident-id">${child.name}</div>
             </div>
-            <span class="severity-badge">${child.valueMap.severity}</span>
+            <div class="badge-group">
+              <span class="status-badge">${child.valueMap.status || 'OPEN'}</span>
+              <span class="severity-badge">${child.valueMap.severity}</span>
+            </div>
           </div>
+          <p class="dispatched-crew" data-sly-test="${child.valueMap.dispatchedTo}">Dispatched to: ${child.valueMap.dispatchedTo}</p>
           <p class="alert-message">${child.valueMap.alertMessage}</p>
           <p class="sop-preview" data-sly-test="${child.valueMap.aiSop}">${child.valueMap.aiSop}</p>
         </div>
@@ -293,10 +332,15 @@
         return (card.getAttribute('data-severity') || '').trim().toUpperCase();
       }
 
+      function normalizeStatus(card) {
+        return (card.getAttribute('data-status') || 'OPEN').trim().toUpperCase();
+      }
+
       function updateCounts() {
         var total = cards.length;
         var critical = 0;
         var warning = 0;
+        var dispatched = 0;
 
         cards.forEach(function (card) {
           var sev = normalizeSeverity(card);
@@ -305,11 +349,15 @@
           } else if (sev === 'WARNING') {
             warning += 1;
           }
+          if (normalizeStatus(card) === 'DISPATCHED') {
+            dispatched += 1;
+          }
         });
 
         document.getElementById('stat-all').textContent = String(total);
         document.getElementById('stat-critical').textContent = String(critical);
         document.getElementById('stat-warning').textContent = String(warning);
+        document.getElementById('stat-dispatched').textContent = String(dispatched);
         document.getElementById('btn-count-all').textContent = String(total);
         document.getElementById('btn-count-critical').textContent = String(critical);
         document.getElementById('btn-count-warning').textContent = String(warning);

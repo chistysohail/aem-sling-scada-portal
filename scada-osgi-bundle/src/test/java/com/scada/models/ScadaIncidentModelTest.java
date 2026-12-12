@@ -40,4 +40,35 @@ class ScadaIncidentModelTest {
         assertEquals("P2 - SCHEDULED CHECK", model.getPriorityLevel());
         assertFalse(model.isEscalated());
     }
+
+    @Test
+    void statusAndDispatchedToDefaultToOpenAndEmpty() {
+        ScadaIncidentModel model = new ScadaIncidentModel();
+
+        assertEquals("OPEN", model.getStatus());
+        assertEquals("", model.getDispatchedTo());
+        assertFalse(model.isDispatched());
+    }
+
+    @Test
+    void blankStatusFallsBackToOpen() throws Exception {
+        ScadaIncidentModel model = new ScadaIncidentModel();
+        setField(model, "status", "   ");
+
+        assertEquals("OPEN", model.getStatus());
+        assertFalse(model.isDispatched());
+    }
+
+    @Test
+    void dispatchedIncidentExposesStatusAndCrew() throws Exception {
+        ScadaIncidentModel model = new ScadaIncidentModel();
+        setField(model, "assetId", "COMP-04");
+        setField(model, "severity", "CRITICAL");
+        setField(model, "status", "DISPATCHED");
+        setField(model, "dispatchedTo", "Ops Team Alpha");
+
+        assertEquals("DISPATCHED", model.getStatus());
+        assertEquals("Ops Team Alpha", model.getDispatchedTo());
+        assertTrue(model.isDispatched());
+    }
 }
