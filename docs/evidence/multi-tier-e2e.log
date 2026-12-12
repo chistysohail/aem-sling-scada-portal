@@ -1,11 +1,13 @@
 =================================================================
-1. DOCKER COMPOSE MULTI-TIER STATUS
+1. DOCKER COMPOSE MULTI-TIER STATUS & OSGI COMPONENTS
 =================================================================
-NAME             IMAGE                            COMMAND                  SERVICE         CREATED          STATUS                    PORTS
-aem-dispatcher   aem-scada-dispatcher:httpd-2.4   "httpd-foreground"       dispatcher      37 seconds ago   Up 35 seconds (healthy)   0.0.0.0:8088->80/tcp, [::]:8088->80/tcp
-sling-author     apache/sling:latest              "/opt/sling/bin/laun…"   sling-author    5 minutes ago    Up 5 minutes (healthy)    0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
-sling-publish    apache/sling:latest              "/opt/sling/bin/laun…"   sling-publish   5 minutes ago    Up 5 minutes (healthy)    0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp
-
+NAME             IMAGE                            COMMAND                  SERVICE         CREATED         STATUS                    PORTS
+aem-dispatcher   aem-scada-dispatcher:httpd-2.4   "httpd-foreground"       dispatcher      2 minutes ago   Up 55 seconds (healthy)   0.0.0.0:8088->80/tcp, [::]:8088->80/tcp
+sling-author     apache/sling:latest              "/opt/sling/bin/laun…"   sling-author    2 minutes ago   Up 2 minutes (healthy)    0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+sling-publish    apache/sling:latest              "/opt/sling/bin/laun…"   sling-publish   2 minutes ago   Up 2 minutes (healthy)    0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp
+--- Active SCADA OSGi Components on Author (:8080) ---
+com.scada.listeners.ScadaWorkflowAuditListener -> active
+com.scada.servlets.ScadaReplicationServlet -> active
 =================================================================
 2. DISPATCHER SECURITY FILTERS (DENY-FIRST ON :8088)
 =================================================================
@@ -17,137 +19,201 @@ GET  http://localhost:8088/content/scada/incidents.infinity.json -> HTTP 403
 GET  http://localhost:8088/bin/scada/replicate -> HTTP 403
 GET  http://localhost:8088/apps/scada/components/dashboard/dashboard.html -> HTTP 403
 GET  http://localhost:8088/unknown-path -> HTTP 403
-POST http://localhost:8088/content/scada/incidents/inc-multi-e2e.html -> HTTP 403
-
+POST http://localhost:8088/content/scada/incidents/inc-wf-e2e.html -> HTTP 403
+POST http://localhost:8088/content/dam/scada/COMP-04 -> HTTP 403
 =================================================================
 3. DISPATCHER CACHING VERIFICATION (mod_cache_disk ON :8088)
 =================================================================
---- Flushing cache first for clean baseline ---
-{"invalidated":true,"action":"Activate","handle":"/content/scada/incidents","removedFiles":0,"timestamp":"2026-12-12T05:08:29Z"}--- Request 1: GET /content/scada/incidents.html (expect 200 + X-Cache: MISS) ---
-HTTP/1.1 200 OK
-Content-Type: text/html;charset=utf-8
-X-Cache: MISS from dispatcher
-X-Cache-Detail: "cache miss: attempting entity save" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
+Baseline cache flush -> HTTP 200: {"invalidated":true,"action":"Activate","handle":"/content/scada/incidents","removedFiles":0,"timestamp":"2026-12-12T05:40:41Z"}
+--- Request 1: GET /content/scada/incidents.html (expect 200 + X-Cache: MISS) ---
+HTTP 200 | X-Cache: MISS from dispatcher | X-Cache-Detail: "cache miss: attempting entity save" from dispatcher | X-Dispatcher: AEM-SCADA-Dispatcher
 --- Request 2 (2s later): GET /content/scada/incidents.html (expect 200 + X-Cache: HIT + Age) ---
-HTTP/1.1 200 OK
-Age: 2
-X-Cache: HIT from dispatcher
-X-Cache-Detail: "cache hit" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
-Content-Type: text/html;charset=utf-8
-
+HTTP 200 | Age: 6 | X-Cache: HIT from dispatcher | X-Cache-Detail: "cache hit" from dispatcher | X-Dispatcher: AEM-SCADA-Dispatcher
 =================================================================
-4. AUTHOR -> PUBLISH REPLICATION + CACHE INVALIDATION
+4. WORKFLOW LIFECYCLE (OPEN -> DISPATCHED -> RESOLVED) & AUDIT LOGS
 =================================================================
---- A. Create incident inc-multi-e2e on Author (:8080) ---
+--- A. Create incident inc-wf-e2e (status=OPEN) on Author (:8080) ---
 Author POST status: HTTP 201
---- B. Confirm Publish (:8081) does NOT have inc-multi-e2e before replication ---
 Publish GET before replication -> HTTP 404
---- C. Trigger Replication: POST http://localhost:8080/bin/scada/replicate ---
-{
-    "replicated": true,
-    "path": "/content/scada/incidents/inc-multi-e2e",
-    "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-multi-e2e",
-    "publishStatus": 201,
-    "status": "OPEN",
-    "dispatchedTo": "",
-    "cacheInvalidated": true,
-    "dispatcherStatus": 200
-}
---- D. Confirm Publish (:8081) now serves inc-multi-e2e.model.json ---
-{
-    "assetId": "COMP-04",
-    "severity": "CRITICAL",
-    "alertMessage": "High Discharge Pressure (145 PSI)",
-    "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI.",
-    "status": "OPEN",
-    "dispatchedTo": "",
-    "dispatched": false,
-    "priorityLevel": "P1 - IMMEDIATE DISPATCH",
-    "escalated": true
-}
---- E. Confirm Dispatcher (:8088) cache was invalidated (X-Cache: MISS) & serves new incident ---
-HTTP/1.1 200 OK
-X-Cache: MISS from dispatcher
-X-Cache-Detail: "cache miss: attempting entity save" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
-Dashboard HTML via Dispatcher contains inc-multi-e2e: PASS
---- F. Confirm /content/scada/incidents/inc-multi-e2e.model.json via Dispatcher caches (MISS -> HIT) ---
-HTTP/1.1 200 OK
-X-Cache: MISS from dispatcher
-X-Cache-Detail: "cache miss: attempting entity save" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
-HTTP/1.1 200 OK
-Age: 2
-X-Cache: HIT from dispatcher
-X-Cache-Detail: "cache hit" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
---- G. Confirm Author (:8080) renders dispatch form while Publish/Dispatcher (:8088) renders Read-Only View ---
-Author HTML includes #dispatch-form: PASS
-Dispatcher/Publish HTML renders Public Read-Only View: PASS
-Dispatcher/Publish HTML omits #dispatch-form: PASS
-
-=================================================================
-5. AUTHOR DISPATCH -> RE-REPLICATION -> CACHE FLUSH VERIFICATION
-=================================================================
---- A. Dispatch Crew on Author (:8080) ---
-Author dispatch POST status: HTTP 200
---- B. Replicate Updated Node (POST /bin/scada/replicate) ---
-{
-    "replicated": true,
-    "path": "/content/scada/incidents/inc-multi-e2e",
-    "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-multi-e2e",
-    "publishStatus": 200,
-    "status": "DISPATCHED",
-    "dispatchedTo": "Ops Team Alpha",
-    "cacheInvalidated": true,
-    "dispatcherStatus": 200
-}
---- C. Verify Dispatcher (:8088) returns fresh DISPATCHED state (MISS after invalidation) ---
-HTTP/1.1 200 OK
-X-Cache: MISS from dispatcher
-X-Cache-Detail: "cache miss: attempting entity save" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
-{
-    "assetId": "COMP-04",
-    "severity": "CRITICAL",
-    "alertMessage": "High Discharge Pressure (145 PSI)",
-    "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI.",
-    "status": "DISPATCHED",
-    "dispatchedTo": "Ops Team Alpha",
-    "dispatched": true,
-    "priorityLevel": "P1 - IMMEDIATE DISPATCH",
-    "escalated": true
-}
-Dispatched state verified via Dispatcher: PASS
---- D. Verify Publish rejects replication servlet (SCADA_RUN_MODE=publish -> 403) ---
-POST http://localhost:8081/bin/scada/replicate -> HTTP 403
---- E. Verify anonymous write directly to Publish (:8081) is rejected ---
-Anonymous POST http://localhost:8081/content/scada/incidents/inc-multi-e2e -> HTTP 422
-
-=================================================================
-6. PYTHON SIMULATOR --replicate E2E TEST
-=================================================================
-Created Incident: http://localhost:8080/content/scada/incidents/inc-1797052115 (HTTP 201)
-JSON URL: http://localhost:8080/content/scada/incidents/inc-1797052115.json
+--- B. Author workflowHistory after OPEN (HTTP 200) ---
 {
   "jcr:primaryType": "nt:unstructured",
-  "alertMessage": "Discharge Control Valve Stuck Closed - Upstream Pressure Surge (175 PSI)",
+  "entry-1797054045495-001": {
+    "jcr:primaryType": "nt:unstructured",
+    "summary": "Incident opened for COMP-04 (OPEN)",
+    "action": "INCIDENT_OPENED",
+    "status": "OPEN",
+    "eventType": "ADDED",
+    "timestamp": "2026-12-12T05:40:45.495591601Z",
+    "actor": "system"
+  }
+}
+--- C. Dispatch Crew (OPEN -> DISPATCHED) on Author (:8080) ---
+Author DISPATCH POST status: HTTP 200
+Author HTML (DISPATCHED): includes #resolve-form, #dam-upload-form, and 'Ops Team Alpha' -> PASS
+--- D. Resolve Incident (DISPATCHED -> RESOLVED) on Author (:8080) ---
+Author RESOLVE POST status: HTTP 200
+--- E. Author workflowHistory after full lifecycle (HTTP 200) ---
+{
+  "jcr:primaryType": "nt:unstructured",
+  "entry-1797054045495-001": {
+    "jcr:primaryType": "nt:unstructured",
+    "summary": "Incident opened for COMP-04 (OPEN)",
+    "action": "INCIDENT_OPENED",
+    "status": "OPEN",
+    "eventType": "ADDED",
+    "timestamp": "2026-12-12T05:40:45.495591601Z",
+    "actor": "system"
+  },
+  "entry-1797054047472-002": {
+    "jcr:primaryType": "nt:unstructured",
+    "summary": "Field crew dispatched: Ops Team Alpha",
+    "action": "CREW_DISPATCHED",
+    "status": "DISPATCHED",
+    "eventType": "CHANGED",
+    "timestamp": "2026-12-12T05:40:47.472343665Z",
+    "actor": "Ops Team Alpha"
+  },
+  "entry-1797054051289-003": {
+    "jcr:primaryType": "nt:unstructured",
+    "summary": "Incident resolved by Shift Lead Maria",
+    "action": "INCIDENT_RESOLVED",
+    "status": "RESOLVED",
+    "eventType": "CHANGED",
+    "timestamp": "2026-12-12T05:40:51.289111056Z",
+    "actor": "Shift Lead Maria"
+  }
+}
+Chronological workflowHistory statuses: ['OPEN', 'DISPATCHED', 'RESOLVED']
+Full OPEN -> DISPATCHED -> RESOLVED audit trail check on Author: PASS
+--- F. Replicate RESOLVED incident + workflowHistory to Publish (:8081) & Flush Dispatcher (:8088) ---
+Replication Servlet HTTP 200:
+{
+  "replicated": true,
+  "path": "/content/scada/incidents/inc-wf-e2e",
+  "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-wf-e2e",
+  "publishStatus": 201,
+  "status": "RESOLVED",
+  "dispatchedTo": "Ops Team Alpha",
+  "resolvedBy": "Shift Lead Maria",
+  "workflowHistorySynced": 3,
+  "cacheInvalidated": true,
+  "dispatcherStatus": 200
+}
+--- G. Verify Publish (:8081) directly contains incident + workflowHistory/* nodes ---
+Publish (:8081) workflowHistory HTTP 200 | count=3 | statuses=['OPEN', 'DISPATCHED', 'RESOLVED']
+Publish (:8081) POST /bin/scada/replicate guard -> HTTP 403
+--- H. Verify Dispatcher (:8088) serves fresh RESOLVED .model.json & read-only .html with workflowHistory ---
+Dispatcher .model.json HTTP 200 | X-Cache: MISS from dispatcher | X-Dispatcher: AEM-SCADA-Dispatcher
+{
+  "assetId": "COMP-04",
+  "severity": "CRITICAL",
+  "alertMessage": "High Discharge Pressure (145 PSI)",
+  "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI.",
+  "status": "RESOLVED",
+  "dispatchedTo": "Ops Team Alpha",
+  "resolvedBy": "Shift Lead Maria",
+  "damFolderPath": "/content/dam/scada/COMP-04",
+  "dispatched": false,
+  "priorityLevel": "P1 - IMMEDIATE DISPATCH",
+  "escalated": true,
+  "workflowHistory": [
+    {
+      "nodeName": "entry-1797054045495-001",
+      "status": "OPEN",
+      "action": "INCIDENT_OPENED",
+      "eventType": "ADDED",
+      "actor": "system",
+      "timestamp": "2026-12-12T05:40:45.495591601Z",
+      "summary": "Incident opened for COMP-04 (OPEN)"
+    },
+    {
+      "nodeName": "entry-1797054047472-002",
+      "status": "DISPATCHED",
+      "action": "CREW_DISPATCHED",
+      "eventType": "CHANGED",
+      "actor": "Ops Team Alpha",
+      "timestamp": "2026-12-12T05:40:47.472343665Z",
+      "summary": "Field crew dispatched: Ops Team Alpha"
+    },
+    {
+      "nodeName": "entry-1797054051289-003",
+      "status": "RESOLVED",
+      "action": "INCIDENT_RESOLVED",
+      "eventType": "CHANGED",
+      "actor": "Shift Lead Maria",
+      "timestamp": "2026-12-12T05:40:51.289111056Z",
+      "summary": "Incident resolved by Shift Lead Maria"
+    }
+  ],
+  "damAssets": [],
+  "resolved": true
+}
+Dispatcher .model.json (2s later) HTTP 200 | X-Cache: HIT from dispatcher | Age: 3
+Dispatcher (:8088) HTML check: renders Public Read-Only View + all 3 workflowHistory entries, hides Author forms -> PASS
+=================================================================
+5. AEM DAM ASSET UPLOAD (/content/dam/scada/COMP-04/) & VISIBILITY
+=================================================================
+--- A. Upload comp04_thermal_scan.png as nt:file to Author /content/dam/scada/COMP-04 ---
+Author DAM POST status: HTTP 201
+--- B. Verify nt:file JCR node structure at /content/dam/scada/COMP-04/comp04_thermal_scan.png.2.json ---
+{
+  "jcr:primaryType": "nt:file",
+  "jcr:createdBy": "admin",
+  "jcr:created": "Sat Dec 12 2026 05:40:57 GMT+0000",
+  "jcr:content": {
+    "jcr:primaryType": "nt:resource",
+    "jcr:lastModifiedBy": "admin",
+    "jcr:mimeType": "image/png",
+    "jcr:lastModified": "Sat Dec 12 2026 05:40:57 GMT+0000",
+    ":jcr:data": 70,
+    "jcr:uuid": "2eb382d7-fee4-47f4-b144-7c97cf3e7341"
+  }
+}
+JCR nt:file + jcr:content (nt:resource, image/png) verification: PASS
+Author DAM binary GET -> HTTP 200 | Content-Type: image/png | Bytes: 70
+--- C. Verify DAM asset visibility on Author incident page (.html & .model.json) ---
+[
+  {
+    "name": "comp04_thermal_scan.png",
+    "path": "/content/dam/scada/COMP-04/comp04_thermal_scan.png",
+    "mimeType": "image/png",
+    "image": true,
+    "pdf": false
+  }
+]
+Author incident page (.html + .model.json) DAM asset visibility: PASS
+--- D. Sync DAM asset to Publish (:8081) & verify Dispatcher (:8088) serves + caches it ---
+Dispatcher DAM binary GET 1 -> HTTP 200 | Content-Type: image/png | X-Cache: MISS from dispatcher
+Dispatcher DAM binary GET 2 -> HTTP 200 | X-Cache: HIT from dispatcher | Age: 2
+Dispatcher (:8088) DAM binary + incident page visibility: PASS
+=================================================================
+6. SCADA SIMULATOR --replicate E2E CHECK
+=================================================================
+Created Incident: http://localhost:8080/content/scada/incidents/inc-1797054059 (HTTP 201)
+JSON URL: http://localhost:8080/content/scada/incidents/inc-1797054059.json
+{
+  "jcr:primaryType": "nt:unstructured",
+  "alertMessage": "Discharge Control Valve Stuck Closed - Upstream Pressure Surge (158 PSI)",
   "assetId": "VALVE-07",
   "aiSop": "1. Open manual bypass valve BYP-07 to relieve upstream line pressure safely. 2. Verify PSV-07 relief valve status and monitor downstream header pressure. 3. Isolate actuator air supply and dispatch I&C technician for emergency stroke test.",
   "sling:resourceType": "scada/components/incident",
   "severity": "CRITICAL"
 }
-HTML URL: http://localhost:8080/content/scada/incidents/inc-1797052115.html (HTTP 200)
+HTML URL: http://localhost:8080/content/scada/incidents/inc-1797054059.html (HTTP 200)
 Replication Result:
 {
   "replicated": true,
-  "path": "/content/scada/incidents/inc-1797052115",
-  "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-1797052115",
+  "path": "/content/scada/incidents/inc-1797054059",
+  "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-1797054059",
   "publishStatus": 201,
   "status": "OPEN",
   "dispatchedTo": "",
+  "resolvedBy": "",
+  "workflowHistorySynced": 1,
   "cacheInvalidated": true,
   "dispatcherStatus": 200
 }
+=================================================================
+ALL LIVE MULTI-TIER, WORKFLOW AUDIT, AND DAM E2E CHECKS PASSED
+=================================================================

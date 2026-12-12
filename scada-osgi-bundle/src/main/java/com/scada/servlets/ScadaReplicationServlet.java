@@ -174,6 +174,14 @@ public class ScadaReplicationServlet extends SlingAllMethodsServlet {
             return;
         }
 
+        int workflowHistorySynced = replicateWorkflowHistory(
+            incidentResource,
+            publishTargetUrl,
+            publishHeaders,
+            publishUser,
+            publishPassword
+        );
+
         String dispatcherUrl = getEnvRaw(ENV_DISPATCHER_INVALIDATE_URL, DEFAULT_DISPATCHER_INVALIDATE_URL);
         boolean cacheInvalidated = false;
         int dispatcherStatus = 0;
@@ -213,6 +221,8 @@ public class ScadaReplicationServlet extends SlingAllMethodsServlet {
         json.append(",\"publishStatus\":").append(publishResult.statusCode());
         json.append(",\"status\":").append(jsonString(payload.get("status")));
         json.append(",\"dispatchedTo\":").append(jsonString(payload.get("dispatchedTo")));
+        json.append(",\"resolvedBy\":").append(jsonString(payload.get("resolvedBy")));
+        json.append(",\"workflowHistorySynced\":").append(workflowHistorySynced);
         json.append(",\"cacheInvalidated\":").append(cacheInvalidated);
         json.append(",\"dispatcherStatus\":").append(dispatcherStatus);
         if (dispatcherError != null) {
@@ -237,7 +247,66 @@ public class ScadaReplicationServlet extends SlingAllMethodsServlet {
         String status = props.get("status", "OPEN");
         payload.put("status", (status == null || status.isBlank()) ? "OPEN" : status);
         payload.put("dispatchedTo", props.get("dispatchedTo", ""));
+        payload.put("resolvedBy", props.get("resolvedBy", ""));
         return payload;
+    }
+
+    private int replicateWorkflowHistory(
+        Resource incidentResource,
+        String publishIncidentUrl,
+        Map<String, String> publishHeaders,
+        String publishUser,
+        String publishPassword
+    ) {
+        Resource historyFolder = incidentResource.getChild("workflowHistory");
+        if (historyFolder == null) {
+            return 0;
+        }
+        int synced = 0;
+        boolean folderCreated = false;
+        String historyFolderUrl = publishIncidentUrl + "/workflowHistory";
+        for (Resource entry : historyFolder.getChildren()) {
+            String name = entry.getName();
+            if (name == null || name.startsWith("jcr:") || name.startsWith("rep:")) {
+                continue;
+            }
+            try {
+                if (!folderCreated) {
+                    Map<String, String> folderPayload = new LinkedHashMap<>();
+                    folderPayload.put("jcr:primaryType", "nt:unstructured");
+                    httpTransport.post(
+                        historyFolderUrl,
+                        publishHeaders,
+                        encodeForm(folderPayload),
+                        publishUser,
+                        publishPassword
+                    );
+                    folderCreated = true;
+                }
+                ValueMap vm = entry.getValueMap();
+                Map<String, String> entryPayload = new LinkedHashMap<>();
+                entryPayload.put("jcr:primaryType", "nt:unstructured");
+                entryPayload.put("status", vm.get("status", ""));
+                entryPayload.put("action", vm.get("action", ""));
+                entryPayload.put("eventType", vm.get("eventType", ""));
+                entryPayload.put("actor", vm.get("actor", ""));
+                entryPayload.put("timestamp", vm.get("timestamp", ""));
+                entryPayload.put("summary", vm.get("summary", ""));
+                HttpResult entryRes = httpTransport.post(
+                    historyFolderUrl + "/" + name,
+                    publishHeaders,
+                    encodeForm(entryPayload),
+                    publishUser,
+                    publishPassword
+                );
+                if (entryRes.statusCode() >= 200 && entryRes.statusCode() < 300) {
+                    synced++;
+                }
+            } catch (IOException ignored) {
+                // Non-fatal: incident node is already replicated on Publish
+            }
+        }
+        return synced;
     }
 
     static String encodeForm(Map<String, String> fields) {

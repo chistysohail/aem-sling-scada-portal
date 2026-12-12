@@ -7,14 +7,18 @@
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
   <div data-sly-use.incident="com.scada.models.ScadaIncidentModel" data-sly-use.runtime="com.scada.models.ScadaRunModeModel">
-    <div style="max-width: 640px; margin: 0 auto 14px auto;">
+    <div style="max-width: 720px; margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
       <a href="/content/scada/incidents.html" style="color: #334155; font-size: 13px; font-weight: 600; text-decoration: none;">&larr; Back to SCADA Incident Dashboard</a>
+      <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; background: #e2e8f0; padding: 4px 10px; border-radius: 9999px;">Run Mode: ${runtime.runMode}</span>
     </div>
-    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); overflow: hidden; border: 1px solid #e2e8f0;">
-      <div data-sly-test="${incident.dispatched}" style="background-color: #16a34a; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+    <div style="max-width: 720px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); overflow: hidden; border: 1px solid #e2e8f0;">
+      <div data-sly-test="${incident.resolved}" style="background-color: #0f766e; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+        RESOLVED<span data-sly-test="${incident.resolvedBy}"> &mdash; Closed By: ${incident.resolvedBy}</span>
+      </div>
+      <div data-sly-test="${incident.dispatched && !incident.resolved}" style="background-color: #16a34a; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
         DISPATCHED<span data-sly-test="${incident.dispatchedTo}"> &mdash; Crew Assigned: ${incident.dispatchedTo}</span>
       </div>
-      <div data-sly-test="${incident.escalated && !incident.dispatched}" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+      <div data-sly-test="${incident.escalated && !incident.dispatched && !incident.resolved}" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
         ESCALATED &mdash; Immediate Action Required
       </div>
       <div style="background-color: #0f172a; color: #f8fafc; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
@@ -23,13 +27,26 @@
           <h1 style="margin: 0; font-size: 20px; font-weight: 700; color: #ffffff;">${incident.assetId}</h1>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span data-sly-test="${incident.resolved}" style="display: inline-block; background-color: #0f766e; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
           <span data-sly-test="${incident.dispatched}" style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
-          <span data-sly-test="${!incident.dispatched}" style="display: inline-block; background-color: #d97706; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
+          <span data-sly-test="${!incident.dispatched && !incident.resolved}" style="display: inline-block; background-color: #d97706; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.status}</span>
           <span data-sly-test="${incident.escalated}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
           <span data-sly-test="${!incident.escalated}" style="display: inline-block; background-color: #475569; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
         </div>
       </div>
+
       <div style="padding: 24px;">
+        <!-- Workflow Lifecycle Stepper -->
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; font-size: 12px; font-weight: 700; letter-spacing: 0.05em;">
+          <span style="padding: 4px 10px; border-radius: 9999px; background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">1. OPEN</span>
+          <span style="color: #94a3b8;">&rarr;</span>
+          <span data-sly-test="${incident.dispatched || incident.resolved}" style="padding: 4px 10px; border-radius: 9999px; background-color: #dcfce7; color: #166534; border: 1px solid #86efac;">2. DISPATCHED</span>
+          <span data-sly-test="${!incident.dispatched && !incident.resolved}" style="padding: 4px 10px; border-radius: 9999px; background-color: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;">2. DISPATCHED</span>
+          <span style="color: #94a3b8;">&rarr;</span>
+          <span data-sly-test="${incident.resolved}" style="padding: 4px 10px; border-radius: 9999px; background-color: #ccfbf1; color: #115e59; border: 1px solid #5eead4;">3. RESOLVED</span>
+          <span data-sly-test="${!incident.resolved}" style="padding: 4px 10px; border-radius: 9999px; background-color: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;">3. RESOLVED</span>
+        </div>
+
         <div style="margin-bottom: 20px;">
           <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 6px;">Priority Level</div>
           <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${incident.priorityLevel}</div>
@@ -43,19 +60,29 @@
           <div style="font-size: 14px; color: #334155; line-height: 1.6;">${incident.aiSop}</div>
         </div>
 
-        <div data-sly-test="${incident.dispatched}" style="background-color: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 6px; padding: 16px;">
+        <!-- Status Summary Cards -->
+        <div data-sly-test="${incident.dispatched}" style="background-color: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 6px; padding: 16px; margin-bottom: 16px;">
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <span style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">DISPATCHED</span>
             <span style="font-size: 14px; font-weight: 600; color: #166534;">Field crew dispatched<span data-sly-test="${incident.dispatchedTo}">: ${incident.dispatchedTo}</span></span>
           </div>
         </div>
 
-        <div data-sly-test="${!incident.dispatched && runtime.publishMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #64748b; border-radius: 6px; padding: 14px 16px; font-size: 13px; color: #475569;">
-          <strong>Public Read-Only View:</strong> Field crew dispatch is restricted to the authenticated Author instance and replicated here automatically.
+        <div data-sly-test="${incident.resolved}" style="background-color: #f0fdfa; border: 1px solid #5eead4; border-left: 4px solid #0f766e; border-radius: 6px; padding: 16px; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="display: inline-block; background-color: #0f766e; color: #ffffff; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">RESOLVED</span>
+            <span style="font-size: 14px; font-weight: 600; color: #115e59;">Incident resolved<span data-sly-test="${incident.resolvedBy}"> by ${incident.resolvedBy}</span><span data-sly-test="${incident.dispatchedTo}"> (Dispatched crew: ${incident.dispatchedTo})</span></span>
+          </div>
         </div>
 
-        <div data-sly-test="${!incident.dispatched && runtime.authorMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px;">
-          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 10px;">Field Crew Dispatch</div>
+        <!-- Publish Read-Only Notice -->
+        <div data-sly-test="${runtime.publishMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #64748b; border-radius: 6px; padding: 14px 16px; font-size: 13px; color: #475569; margin-bottom: 20px;">
+          <strong>Public Read-Only View:</strong> Field crew dispatch, incident resolution, and DAM asset uploads are restricted to the authenticated Author instance and replicated here automatically.
+        </div>
+
+        <!-- Author-Only: Dispatch Crew Form (shown when OPEN) -->
+        <div data-sly-test="${!incident.dispatched && !incident.resolved && runtime.authorMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 10px;">Workflow Step 1 &middot; Field Crew Dispatch</div>
           <form id="dispatch-form" data-resource-path="${resource.path}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
             <label for="crew-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;">Field Crew</label>
             <input
@@ -75,71 +102,268 @@
           </form>
           <div id="dispatch-feedback" role="status" aria-live="polite" style="margin-top: 8px; font-size: 13px; color: #475569;"></div>
         </div>
+
+        <!-- Author-Only: Resolve Incident Form (shown when OPEN or DISPATCHED, hidden on Publish) -->
+        <div data-sly-test="${!incident.resolved && runtime.authorMode}" style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0f766e; margin-bottom: 10px;">Workflow Step 2 &middot; Resolve Incident</div>
+          <form id="resolve-form" data-resource-path="${resource.path}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+            <label for="resolved-by-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;">Resolved By</label>
+            <input
+              id="resolved-by-input"
+              name="resolvedBy"
+              type="text"
+              value="Shift Lead"
+              placeholder="Engineer / Shift Lead Name"
+              required
+              style="flex: 1 1 220px; padding: 10px 12px; border: 1px solid #99f6e4; border-radius: 6px; font-size: 14px; color: #0f172a; background-color: #ffffff;"
+            />
+            <button
+              id="resolve-btn"
+              type="submit"
+              style="padding: 10px 18px; background-color: #0f766e; color: #ffffff; border: none; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer;"
+            >Resolve Incident</button>
+          </form>
+          <div id="resolve-feedback" role="status" aria-live="polite" style="margin-top: 8px; font-size: 13px; color: #475569;"></div>
+        </div>
+
+        <!-- AEM Assets / DAM Section (/content/dam/scada/<assetId>/) -->
+        <div id="dam-assets-section" style="border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569;">AEM DAM Inspection Assets</div>
+            <code style="font-size: 11px; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 4px;">${incident.damFolderPath}/</code>
+          </div>
+
+          <div data-sly-test="${incident.damAssets}" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;" data-sly-list.asset="${incident.damAssets}">
+            <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background-color: #f8fafc;">
+              <a data-sly-test="${asset.image}" href="${asset.path}" target="_blank" rel="noopener" style="display: block; text-decoration: none;">
+                <img src="${asset.path}" alt="${asset.name}" style="width: 100%; height: 110px; object-fit: cover; display: block; background-color: #e2e8f0;" />
+              </a>
+              <div data-sly-test="${!asset.image}" style="height: 110px; display: flex; align-items: center; justify-content: center; background-color: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 13px; letter-spacing: 0.06em;">
+                <span data-sly-test="${asset.pdf}">PDF DOCUMENT</span>
+                <span data-sly-test="${!asset.pdf}">DAM ASSET</span>
+              </div>
+              <div style="padding: 8px 10px;">
+                <a href="${asset.path}" target="_blank" rel="noopener" style="display: block; font-size: 12px; font-weight: 600; color: #0f172a; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${asset.name}</a>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${asset.mimeType}</div>
+              </div>
+            </div>
+          </div>
+
+          <div data-sly-test="${!incident.damAssets}" style="font-size: 13px; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px 14px; margin-bottom: 14px;">
+            No DAM inspection photos or PDFs attached yet for <strong>${incident.assetId}</strong>.
+          </div>
+
+          <!-- Author-Only DAM Upload Form -->
+          <div data-sly-test="${runtime.authorMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 8px;">Upload Inspection Photo or PDF to DAM</div>
+            <form id="dam-upload-form" data-dam-path="${incident.damFolderPath}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+              <label for="dam-file-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;">Inspection File</label>
+              <input
+                id="dam-file-input"
+                name="file"
+                type="file"
+                accept="image/*,.pdf"
+                required
+                style="flex: 1 1 220px; font-size: 13px; color: #334155;"
+              />
+              <button
+                id="dam-upload-btn"
+                type="submit"
+                style="padding: 9px 16px; background-color: #1d4ed8; color: #ffffff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;"
+              >Upload to DAM</button>
+            </form>
+            <div id="dam-feedback" role="status" aria-live="polite" style="margin-top: 8px; font-size: 13px; color: #475569;"></div>
+          </div>
+        </div>
+
+        <!-- Workflow Audit History Section (<incident>/workflowHistory/) -->
+        <div id="workflow-history-section" style="border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 20px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 12px;">Workflow Audit History</div>
+          <div data-sly-test="${incident.workflowHistory}" style="display: flex; flex-direction: column; gap: 8px;" data-sly-list.entry="${incident.workflowHistory}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; font-size: 13px;">
+              <div>
+                <span style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 9999px; background: #e2e8f0; color: #0f172a; margin-right: 8px;">${entry.status}</span>
+                <span style="font-weight: 600; color: #0f172a;">${entry.summary}</span>
+                <div style="font-size: 12px; color: #64748b; margin-top: 3px;">Actor: ${entry.actor} &middot; Action: ${entry.action}</div>
+              </div>
+              <div style="font-size: 11px; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">${entry.timestamp}</div>
+            </div>
+          </div>
+          <div data-sly-test="${!incident.workflowHistory}" style="font-size: 13px; color: #64748b;">
+            No workflow audit history entries recorded yet.
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     (function () {
-      var form = document.getElementById('dispatch-form');
-      if (!form) {
-        return;
-      }
-      var crewInput = document.getElementById('crew-input');
-      var dispatchBtn = document.getElementById('dispatch-btn');
-      var feedback = document.getElementById('dispatch-feedback');
-
-      form.addEventListener('submit', function (event) {
-        event.preventDefault();
-        var crew = (crewInput.value || '').trim();
-        if (!crew) {
-          feedback.textContent = 'Please enter a field crew name.';
-          feedback.style.color = '#dc2626';
-          return;
-        }
-
-        dispatchBtn.disabled = true;
-        dispatchBtn.textContent = 'Dispatching...';
-        feedback.textContent = '';
-
-        var resourcePath = form.getAttribute('data-resource-path') || window.location.pathname.replace(/\.html$/, '');
-        var params = new URLSearchParams();
-        params.set('status', 'DISPATCHED');
-        params.set('dispatchedTo', crew);
-
-        fetch(resourcePath, {
-          method: 'POST',
-          body: params,
-          credentials: 'same-origin',
-          headers: {
-            'Accept': 'application/json'
-          }
-        }).then(function (response) {
-          if (!response.ok) {
-            throw new Error('HTTP ' + response.status);
-          }
+      function replicateAndReload(resourcePath) {
+        return new Promise(function (resolve) {
+          // Allow Oak ResourceChangeListener to commit the new workflowHistory entry before replicating
+          window.setTimeout(resolve, 350);
+        }).then(function () {
           var repParams = new URLSearchParams();
           repParams.set('path', resourcePath);
           return fetch('/bin/scada/replicate', {
             method: 'POST',
             body: repParams,
             credentials: 'same-origin',
-            headers: {
-              'Accept': 'application/json'
-            }
-          }).catch(function () {
-            // Standalone Author without Publish tier: do not block reload
-            return null;
+            headers: { 'Accept': 'application/json' }
           });
+        }).catch(function () {
+          // Standalone Author without Publish tier: do not block reload
+          return null;
         }).then(function () {
           window.location.reload();
-        }).catch(function (error) {
-          dispatchBtn.disabled = false;
-          dispatchBtn.textContent = 'Dispatch Field Crew';
-          feedback.style.color = '#dc2626';
-          feedback.innerHTML = 'Dispatch failed (' + error.message + '). Make sure you are <a href="/system/sling/form/login?resource=' + encodeURIComponent(window.location.pathname) + '" style="color: #0f172a; font-weight: 600;">signed in to Apache Sling</a>.';
         });
-      });
+      }
+
+      var dispatchForm = document.getElementById('dispatch-form');
+      if (dispatchForm) {
+        var crewInput = document.getElementById('crew-input');
+        var dispatchBtn = document.getElementById('dispatch-btn');
+        var dispatchFeedback = document.getElementById('dispatch-feedback');
+
+        dispatchForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var crew = (crewInput.value || '').trim();
+          if (!crew) {
+            dispatchFeedback.textContent = 'Please enter a field crew name.';
+            dispatchFeedback.style.color = '#dc2626';
+            return;
+          }
+
+          dispatchBtn.disabled = true;
+          dispatchBtn.textContent = 'Dispatching...';
+          dispatchFeedback.textContent = '';
+
+          var resourcePath = dispatchForm.getAttribute('data-resource-path') || window.location.pathname.replace(/\.html$/, '');
+          var params = new URLSearchParams();
+          params.set('status', 'DISPATCHED');
+          params.set('dispatchedTo', crew);
+
+          fetch(resourcePath, {
+            method: 'POST',
+            body: params,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+          }).then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+            return replicateAndReload(resourcePath);
+          }).catch(function (error) {
+            dispatchBtn.disabled = false;
+            dispatchBtn.textContent = 'Dispatch Field Crew';
+            dispatchFeedback.style.color = '#dc2626';
+            dispatchFeedback.innerHTML = 'Dispatch failed (' + error.message + '). Make sure you are <a href="/system/sling/form/login?resource=' + encodeURIComponent(window.location.pathname) + '" style="color: #0f172a; font-weight: 600;">signed in to Apache Sling</a>.';
+          });
+        });
+      }
+
+      var resolveForm = document.getElementById('resolve-form');
+      if (resolveForm) {
+        var resolvedByInput = document.getElementById('resolved-by-input');
+        var resolveBtn = document.getElementById('resolve-btn');
+        var resolveFeedback = document.getElementById('resolve-feedback');
+
+        resolveForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var resolvedBy = (resolvedByInput.value || '').trim();
+          if (!resolvedBy) {
+            resolveFeedback.textContent = 'Please enter who resolved the incident.';
+            resolveFeedback.style.color = '#dc2626';
+            return;
+          }
+
+          resolveBtn.disabled = true;
+          resolveBtn.textContent = 'Resolving...';
+          resolveFeedback.textContent = '';
+
+          var resourcePath = resolveForm.getAttribute('data-resource-path') || window.location.pathname.replace(/\.html$/, '');
+          var params = new URLSearchParams();
+          params.set('status', 'RESOLVED');
+          params.set('resolvedBy', resolvedBy);
+
+          fetch(resourcePath, {
+            method: 'POST',
+            body: params,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+          }).then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+            return replicateAndReload(resourcePath);
+          }).catch(function (error) {
+            resolveBtn.disabled = false;
+            resolveBtn.textContent = 'Resolve Incident';
+            resolveFeedback.style.color = '#dc2626';
+            resolveFeedback.innerHTML = 'Resolution failed (' + error.message + '). Make sure you are <a href="/system/sling/form/login?resource=' + encodeURIComponent(window.location.pathname) + '" style="color: #0f172a; font-weight: 600;">signed in to Apache Sling</a>.';
+          });
+        });
+      }
+
+      var damForm = document.getElementById('dam-upload-form');
+      if (damForm) {
+        var fileInput = document.getElementById('dam-file-input');
+        var uploadBtn = document.getElementById('dam-upload-btn');
+        var damFeedback = document.getElementById('dam-feedback');
+
+        damForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) {
+            damFeedback.textContent = 'Please choose an image or PDF file.';
+            damFeedback.style.color = '#dc2626';
+            return;
+          }
+
+          var damPath = damForm.getAttribute('data-dam-path');
+          if (!damPath) {
+            damFeedback.textContent = 'Missing assetId DAM path.';
+            damFeedback.style.color = '#dc2626';
+            return;
+          }
+
+          uploadBtn.disabled = true;
+          uploadBtn.textContent = 'Uploading...';
+          damFeedback.textContent = '';
+
+          var lastDot = file.name.lastIndexOf('.');
+          var safeName;
+          if (lastDot > 0 && lastDot < file.name.length - 1) {
+            var base = file.name.slice(0, lastDot).replace(/[^A-Za-z0-9_-]/g, '_');
+            var ext = file.name.slice(lastDot + 1).replace(/[^A-Za-z0-9]/g, '');
+            safeName = (base || 'asset') + (ext ? '.' + ext : '');
+          } else {
+            safeName = file.name.replace(/[^A-Za-z0-9_-]/g, '_') || 'asset';
+          }
+          var formData = new FormData();
+          formData.append('jcr:primaryType', 'sling:Folder');
+          formData.append(safeName + '@TypeHint', 'nt:file');
+          formData.append(safeName, file, safeName);
+
+          fetch(damPath, {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+          }).then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+            window.location.reload();
+          }).catch(function (error) {
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = 'Upload to DAM';
+            damFeedback.style.color = '#dc2626';
+            damFeedback.innerHTML = 'DAM upload failed (' + error.message + '). Make sure you are <a href="/system/sling/form/login?resource=' + encodeURIComponent(window.location.pathname) + '" style="color: #0f172a; font-weight: 600;">signed in to Apache Sling</a>.';
+          });
+        });
+      }
     })();
   </script>
 </body>

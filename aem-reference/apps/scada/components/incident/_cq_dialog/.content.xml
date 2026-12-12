@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jcr:root
+    xmlns:sling="http://sling.apache.org/jcr/sling/1.0"
+    xmlns:granite="http://www.adobe.com/jcr/granite/1.0"
+    xmlns:cq="http://www.day.com/jcr/cq/1.0"
+    xmlns:jcr="http://www.jcp.org/jcr/1.0"
+    xmlns:nt="http://www.jcp.org/jcr/nt/1.0"
+    jcr:primaryType="nt:unstructured"
+    jcr:title="SCADA Incident Properties"
+    sling:resourceType="cq/gui/components/authoring/dialog"
+    extraClientlibs="[core.wcm.components.commons.editor.dialog.childreneditor.v1]">
+    <content
+        jcr:primaryType="nt:unstructured"
+        sling:resourceType="granite/ui/components/coral/foundation/container">
+        <items jcr:primaryType="nt:unstructured">
+            <tabs
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="granite/ui/components/coral/foundation/tabs"
+                maximized="{Boolean}true">
+                <items jcr:primaryType="nt:unstructured">
+                    <telemetry
+                        jcr:primaryType="nt:unstructured"
+                        jcr:title="Incident Telemetry"
+                        sling:resourceType="granite/ui/components/coral/foundation/container"
+                        margin="{Boolean}true">
+                        <items jcr:primaryType="nt:unstructured">
+                            <columns
+                                jcr:primaryType="nt:unstructured"
+                                sling:resourceType="granite/ui/components/coral/foundation/fixedcolumns"
+                                margin="{Boolean}true">
+                                <items jcr:primaryType="nt:unstructured">
+                                    <column
+                                        jcr:primaryType="nt:unstructured"
+                                        sling:resourceType="granite/ui/components/coral/foundation/container">
+                                        <items jcr:primaryType="nt:unstructured">
+                                            <assetId
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/textfield"
+                                                fieldDescription="Industrial SCADA asset tag (e.g., COMP-04, PUMP-02, TURB-01, VALVE-07)."
+                                                fieldLabel="Asset ID"
+                                                name="./assetId"
+                                                required="{Boolean}true"/>
+                                            <severity
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/select"
+                                                fieldDescription="Alert severity determining P1/P2/P3 dispatch priority."
+                                                fieldLabel="Severity"
+                                                name="./severity"
+                                                required="{Boolean}true">
+                                                <items jcr:primaryType="nt:unstructured">
+                                                    <critical
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="CRITICAL (P1 - Immediate Dispatch)"
+                                                        value="CRITICAL"/>
+                                                    <warning
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="WARNING (P2 - Scheduled Check)"
+                                                        value="WARNING"/>
+                                                    <info
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="INFO (P3 - Normal)"
+                                                        value="INFO"/>
+                                                </items>
+                                            </severity>
+                                            <alertMessage
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/textarea"
+                                                fieldDescription="Telemetry alert message ingested from plant historian or SCADA PLC."
+                                                fieldLabel="Alert Message"
+                                                name="./alertMessage"
+                                                required="{Boolean}true"
+                                                rows="{Long}3"/>
+                                            <aiSop
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/textarea"
+                                                fieldDescription="3-step AI-recommended Standard Operating Procedure for field operators."
+                                                fieldLabel="AI Recommended SOP"
+                                                name="./aiSop"
+                                                rows="{Long}5"/>
+                                        </items>
+                                    </column>
+                                </items>
+                            </columns>
+                        </items>
+                    </telemetry>
+                    <workflow
+                        jcr:primaryType="nt:unstructured"
+                        jcr:title="Workflow Lifecycle"
+                        sling:resourceType="granite/ui/components/coral/foundation/container"
+                        margin="{Boolean}true">
+                        <items jcr:primaryType="nt:unstructured">
+                            <columns
+                                jcr:primaryType="nt:unstructured"
+                                sling:resourceType="granite/ui/components/coral/foundation/fixedcolumns"
+                                margin="{Boolean}true">
+                                <items jcr:primaryType="nt:unstructured">
+                                    <column
+                                        jcr:primaryType="nt:unstructured"
+                                        sling:resourceType="granite/ui/components/coral/foundation/container">
+                                        <items jcr:primaryType="nt:unstructured">
+                                            <status
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/select"
+                                                fieldDescription="Incident workflow state (triggers ScadaWorkflowAuditListener audit logging)."
+                                                fieldLabel="Workflow Status"
+                                                name="./status">
+                                                <items jcr:primaryType="nt:unstructured">
+                                                    <open
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="OPEN"
+                                                        value="OPEN"/>
+                                                    <dispatched
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="DISPATCHED"
+                                                        value="DISPATCHED"/>
+                                                    <resolved
+                                                        jcr:primaryType="nt:unstructured"
+                                                        text="RESOLVED"
+                                                        value="RESOLVED"/>
+                                                </items>
+                                            </status>
+                                            <dispatchedTo
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/textfield"
+                                                fieldDescription="Assigned field maintenance crew (e.g., Ops Team Alpha)."
+                                                fieldLabel="Dispatched Crew"
+                                                name="./dispatchedTo"/>
+                                            <resolvedBy
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/textfield"
+                                                fieldDescription="Operator or shift lead who verified and resolved the incident."
+                                                fieldLabel="Resolved By"
+                                                name="./resolvedBy"/>
+                                        </items>
+                                    </column>
+                                </items>
+                            </columns>
+                        </items>
+                    </workflow>
+                    <dam
+                        jcr:primaryType="nt:unstructured"
+                        jcr:title="DAM Inspection Media"
+                        sling:resourceType="granite/ui/components/coral/foundation/container"
+                        margin="{Boolean}true">
+                        <items jcr:primaryType="nt:unstructured">
+                            <columns
+                                jcr:primaryType="nt:unstructured"
+                                sling:resourceType="granite/ui/components/coral/foundation/fixedcolumns"
+                                margin="{Boolean}true">
+                                <items jcr:primaryType="nt:unstructured">
+                                    <column
+                                        jcr:primaryType="nt:unstructured"
+                                        sling:resourceType="granite/ui/components/coral/foundation/container">
+                                        <items jcr:primaryType="nt:unstructured">
+                                            <inspectionAssetPath
+                                                jcr:primaryType="nt:unstructured"
+                                                sling:resourceType="granite/ui/components/coral/foundation/form/pathfield"
+                                                fieldDescription="Select an inspection photo or PDF report stored in AEM Assets (/content/dam/scada)."
+                                                fieldLabel="Primary DAM Inspection Asset"
+                                                name="./inspectionAssetPath"
+                                                rootPath="/content/dam/scada"/>
+                                        </items>
+                                    </column>
+                                </items>
+                            </columns>
+                        </items>
+                    </dam>
+                </items>
+            </tabs>
+        </items>
+    </content>
+</jcr:root>

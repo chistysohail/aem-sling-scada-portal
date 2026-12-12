@@ -2,28 +2,28 @@
 
 An open-source **AI-Assisted SCADA Incident & Standard Operating Procedure (SOP) Portal** built across all **6 layers of the Adobe Experience Manager (AEM) / Apache Sling** architecture, running as a **production-style multi-tier Docker Compose topology (Author -> Publish -> Apache Dispatcher)**.
 
-A Python SCADA simulator generates realistic industrial telemetry alerts paired with 3-step AI-recommended SOPs and publishes them into the **Sling Author (`:8080`)** JCR repository (Apache Jackrabbit Oak) via the **Sling POST Servlet**. Operators dispatch field crews on Author, triggering the custom OSGi **Replication Servlet (`POST /bin/scada/replicate`)**, which pushes the updated incident node to the read-only **Sling Publish (`:8081`)** tier and fires an AEM-style **Dispatcher cache-invalidation hook (`POST /dispatcher/invalidate.cache`)** on **Apache HTTP Server (`httpd:2.4` on `:8088`)**. The Dispatcher enforces deny-first security filters (blocking `/system/console`, `/crx`, `.infinity.json`, and writes) while caching allowed `.html`, `.model.json`, and `.1.json` responses on disk via `mod_cache_disk` with `X-Cache` / `Age` headers.
+A Python SCADA simulator generates realistic industrial telemetry alerts paired with 3-step AI-recommended SOPs and publishes them into the **Sling Author (`:8080`)** JCR repository (Apache Jackrabbit Oak) via the **Sling POST Servlet**. Operators drive the full incident workflow lifecycle (**`OPEN -> DISPATCHED -> RESOLVED`**) and upload field inspection media to **AEM-style DAM (`/content/dam/scada/<assetId>/`)** as `nt:file` nodes on Author. An OSGi `ResourceChangeListener` (**`ScadaWorkflowAuditListener`**, backed by a JCR `rep:SystemUser` + `ServiceUserMapper`) automatically records immutable timestamped audit nodes under `<incident>/workflowHistory/*`, and the custom OSGi **Replication Servlet (`POST /bin/scada/replicate`)** pushes the updated incident and `workflowHistory/*` subtree to the read-only **Sling Publish (`:8081`)** tier and fires an AEM-style **Dispatcher cache-invalidation hook (`POST /dispatcher/invalidate.cache`)** on **Apache HTTP Server (`httpd:2.4` on `:8088`)**. The Dispatcher enforces deny-first security filters (blocking `/system/console`, `/crx`, `.infinity.json`, and writes) while caching allowed `.html`, `.model.json`, `.1.json`, and `/content/dam/scada/*` responses on disk via `mod_cache_disk` with `X-Cache` / `Age` headers. Valid **AEM Reference FileVault XMLs** (`aem-reference/`) document Touch UI dialogs, Editable Templates, Content Policies, and a Core Components Teaser v2 proxy alongside the live Sling runtime.
 
 ## Multi-Tier AEM Architecture
 
 ```mermaid
 flowchart LR
     SIM["Python SCADA Simulator<br/>(simulator/scada_sim.py)"]
-    OPS["Authenticated Operator<br/>(Author Dispatch UI)"]
+    OPS["Authenticated Operator<br/>(Author Dispatch, Resolve &amp; DAM Upload)"]
 
     subgraph AUTHOR_TIER ["Author Tier (:8080 · SCADA_RUN_MODE=author)"]
-        AUTH_JCR[("Sling Author + JCR Oak<br/>/content/scada/incidents/*")]
-        AUTH_OSGI["OSGi Bundle<br/>ScadaIncidentModel + ScadaRunModeModel<br/>POST /bin/scada/replicate"]
+        AUTH_JCR[("Sling Author + JCR Oak<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
+        AUTH_OSGI["OSGi Bundle<br/>ScadaIncidentModel + ScadaRunModeModel<br/>ScadaWorkflowAuditListener (SystemUser)<br/>POST /bin/scada/replicate"]
         AUTH_HTL["HTL Views (Editable)<br/>incident.html + dashboard.html"]
     end
 
     subgraph PUBLISH_TIER ["Publish Tier (:8081 · SCADA_RUN_MODE=publish)"]
-        PUB_JCR[("Sling Publish (Read-Only)<br/>/content/scada/incidents/*")]
+        PUB_JCR[("Sling Publish (Read-Only)<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
         PUB_HTL["HTL Views (Read-Only) +<br/>Jackson Exporter (.model.json / .1.json)"]
     end
 
     subgraph DISPATCHER_TIER ["Apache Dispatcher Tier (:8088 · httpd:2.4)"]
-        FILTER["Deny-First Security Filters<br/>403: /system/console, /crx, .infinity.json<br/>Allow: /content/scada/*.html &amp; *.model.json"]
+        FILTER["Deny-First Security Filters<br/>403: /system/console, /crx, .infinity.json, POSTs<br/>Allow: /content/scada/*.html|.model.json &amp; /content/dam/scada/*"]
         CACHE["mod_cache / mod_cache_disk<br/>X-Cache (HIT/MISS) &amp; Age Headers<br/>POST /dispatcher/invalidate.cache"]
     end
 
@@ -31,17 +31,28 @@ flowchart LR
     CI["Layer 6: GitHub Actions CI<br/>.github/workflows/ci.yml"]
 
     SIM -->|"HTTP POST (SlingPostServlet)"| AUTH_JCR
-    OPS -->|"Dispatch Crew (POST)"| AUTH_HTL
+    OPS -->|"OPEN -&gt; DISPATCHED -&gt; RESOLVED + DAM Upload"| AUTH_HTL
     AUTH_JCR --> AUTH_HTL
-    AUTH_JCR --> AUTH_OSGI
-    AUTH_OSGI -->|"1. Replicate Node (HTTP POST)"| PUB_JCR
+    AUTH_JCR <-->|"Oak ResourceChangeListener (workflowHistory/*)"| AUTH_OSGI
+    AUTH_OSGI -->|"1. Replicate Incident + workflowHistory (HTTP POST)"| PUB_JCR
     AUTH_OSGI -->|"2. CQ-Action: Activate (Cache Flush)"| CACHE
     PUB_JCR --> PUB_HTL
-    PUBLIC -->|"GET /content/scada/*.html | *.model.json"| FILTER
+    PUBLIC -->|"GET /content/scada/* &amp; /content/dam/scada/*"| FILTER
     FILTER --> CACHE
     CACHE -->|"Cache MISS Proxy"| PUB_HTL
-    CI -.->|"Builds &amp; tests OSGi (14) + Simulator (5)"| AUTH_OSGI
+    CI -.->|"Builds &amp; tests OSGi (21) + Simulator (5)"| AUTH_OSGI
 ```
+
+## AEM Competency Coverage
+
+| AEM Competency | Implementation in This Project | Key Paths / Components | Verification Status |
+| :--- | :--- | :--- | :--- |
+| **Author / Publish Architecture & Replication** | Run-mode-aware Sling Author (`:8080`, editable) & Sling Publish (`:8081`, read-only) with custom OSGi push replication (`POST /bin/scada/replicate`) syncing incidents + `workflowHistory/*`. | [`docker-compose.yml`](docker-compose.yml), [`ScadaRunModeModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaRunModeModel.java), [`ScadaReplicationServlet.java`](scada-osgi-bundle/src/main/java/com/scada/servlets/ScadaReplicationServlet.java) | Verified live + JUnit 5 (7 servlet + 3 run-mode tests) |
+| **Apache Dispatcher (Security, Caching & Flush)** | Apache `httpd:2.4` (`:8088`) enforcing deny-first filters (403 on `/system/*`, `/crx/*`, `/bin/*`, `.infinity.json`, and write methods), `mod_cache_disk` (`X-Cache`, `Age`), and CGI cache invalidation (`CQ-Action: Activate`). | [`dispatcher/dispatcher.conf`](dispatcher/dispatcher.conf), [`dispatcher/invalidate-cache.sh`](dispatcher/invalidate-cache.sh), [`dispatcher/Dockerfile`](dispatcher/Dockerfile) | Verified live (`403` filter suite + `MISS -> HIT` + invalidation) |
+| **Workflows & Event-Driven Audit Trail** | Multi-step incident lifecycle (`OPEN -> DISPATCHED -> RESOLVED`) observed by OSGi `ResourceChangeListener` (`ScadaWorkflowAuditListener`) using a provisioned JCR `rep:SystemUser` + `ServiceUserMapper` to write `<incident>/workflowHistory/*` nodes. | [`ScadaWorkflowAuditListener.java`](scada-osgi-bundle/src/main/java/com/scada/listeners/ScadaWorkflowAuditListener.java), [`WorkflowAuditEntry.java`](scada-osgi-bundle/src/main/java/com/scada/models/WorkflowAuditEntry.java), [`scripts/bootstrap.sh`](scripts/bootstrap.sh) | Verified live (`OPEN -> DISPATCHED -> RESOLVED` replicated to Publish/Dispatcher) + JUnit 5 (4 listener tests) |
+| **AEM Assets / DAM** | Asset-scoped DAM folder hierarchy (`/content/dam/scada/<assetId>/`) storing uploaded inspection images/PDFs as JCR `nt:file` + `jcr:content` (`nt:resource` with `jcr:mimeType`), exposed via `ScadaIncidentModel.getDamAssets()`, HTL gallery, and cached Dispatcher delivery. | [`DamAssetItem.java`](scada-osgi-bundle/src/main/java/com/scada/models/DamAssetItem.java), [`ScadaIncidentModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaIncidentModel.java), [`sling-htl/incident.html`](sling-htl/incident.html) | Verified live (`nt:file` JCR check, Author & Dispatcher page/binary visibility) + JUnit 5 |
+| **AEM Reference XMLs (Authoring, Templates & Core Components)** | Valid AEM / AEMaaCS FileVault JCR XML definitions for Touch UI CoralUI 3 `_cq_dialog`, Editable Template (`structure`, `initial`, `policies`), Content Policies, and a Core Components Teaser v2 proxy (`sling:resourceSuperType`). | [`aem-reference/README.md`](aem-reference/README.md), [`aem-reference/apps/scada/`](aem-reference/apps/scada/), [`aem-reference/conf/scada/`](aem-reference/conf/scada/) | Validated FileVault XML structure mapped 1:1 to `ScadaIncidentModel` properties |
+| **Sling / JCR, HTL, Headless JSON, EDS & CI/CD** | Apache Jackrabbit Oak JCR persistence, HTL (`incident.html` / `dashboard.html`), Sling Models Jackson Exporter (`.model.json`), zero-framework EDS status page (`eds-status-page/`), and GitHub Actions CI (`ci.yml`). | [`sling-htl/`](sling-htl/), [`eds-status-page/`](eds-status-page/), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Verified live + 21 Maven JUnit 5 + 5 pytest tests |
 
 ## AEM Technology Stack Mapping (All 6 Layers)
 
@@ -67,8 +78,11 @@ For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosy
 | **Layer 5** | **EDS-style Vanilla JS Status Page** | Zero-framework edge-ready frontend | Azure Static Web App | React SPA (CDN / Edge-hosted) | **Lightweight Fan Ticker** — fast, bare-bones live score ticker for fans checking in anywhere |
 | **Layer 6** | **GitHub Actions CI/CD + Maven/pytest** | Automated build & test pipeline | Azure DevOps Pipelines | GitHub Actions + Maven / pytest | **Pre-Match Training Drills** — routine checks and scrimmages verifying the team before kickoff |
 | **Interactive Dispatch** | **Sling POST Servlet** | Direct resource mutation without custom controller boilerplate | Custom `[HttpPost]` Controller + EF Core | Custom `@PostMapping` Controller + Spring Data JPA | **Substitutions** — direct touchline updates that immediately change the official match sheet |
-| **Author -> Publish Split & Replication** | **Sling Author (`:8080`) + `POST /bin/scada/replicate` -> Sling Publish (`:8081`)** | Decoupled authenticated authoring vs. read-only public runtime with push replication | Staging/Admin CMS + Publishing Pipeline -> Read-Only Web App | Admin Service + Event/Sync Worker -> Public Read Replica | **Coaching Box -> Stadium Broadcast** — coaches plan changes privately, then officially announce them to the stadium |
-| **Apache Dispatcher (`httpd:2.4`)** | **Reverse Proxy + Deny-First Filters + `mod_cache_disk` (`:8088`)** | Edge security filtering (`/system/console`, `/crx`, `.infinity.json` blocked) + disk caching & invalidation | Azure Front Door / WAF + Output Cache | Nginx / Varnish Reverse Proxy + WAF + Cache Purge | **Stadium Turnstiles & Replays** — security guards block restricted locker rooms while instant replays serve crowds fast |
+| **Author / Publish Split & Replication** | **Sling Author (`:8080`) + `POST /bin/scada/replicate` -> Sling Publish (`:8081`)** | Decoupled authenticated authoring vs. read-only public runtime with push replication | Staging/Admin CMS + Publishing Pipeline -> Read-Only Web App | Admin Service + Event/Sync Worker -> Public Read Replica | **Locker Room vs. Pitch** — coaches and staff prepare tactics and updates privately in the locker room before taking the official lineup onto the pitch for spectators |
+| **Apache Dispatcher (`httpd:2.4`)** | **Reverse Proxy + Deny-First Filters + `mod_cache_disk` (`:8088`)** | Edge security filtering (`/system/console`, `/crx`, `.infinity.json`, writes blocked) + disk caching & invalidation | Azure Front Door / WAF + Output Cache | Nginx / Varnish Reverse Proxy + WAF + Cache Purge | **Stadium Security & Turnstiles** — gatekeepers block restricted back-of-house tunnels while turnstiles move ticketed crowds through fast |
+| **Workflows & Audit Trail** | **`OPEN -> DISPATCHED -> RESOLVED` + `ScadaWorkflowAuditListener` (`workflowHistory/*`)** | Event-driven lifecycle tracking using a JCR `rep:SystemUser` to persist immutable timestamped audit nodes | Azure Durable Functions / Event Grid Audit Log | Spring State Machine / ApplicationEventListener Audit Table | **Match Official Audit Log** — the fourth official records every kickoff, substitution, card, and final whistle with exact timestamps in the official book |
+| **AEM Assets / DAM** | **`/content/dam/scada/<assetId>/` (`nt:file` + `DamAssetItem`)** | Binary inspection photos & PDFs stored in JCR (`nt:file` / `nt:resource`) and rendered on incident pages | Azure Blob Storage + Media Library | S3 / MinIO Object Store + Asset Metadata Service | **Team Media & Tape Room** — organized archive of match footage, tactical photos, and scouting reports linked directly to each game |
+| **AEM Reference XMLs** | **Touch UI `_cq_dialog`, Editable Templates, Content Policies & Core Teaser v2 Proxy (`aem-reference/`)** | Standardized FileVault JCR XML authoring contracts, locked template structure, and component inheritance | Sitecore Templates / Optimizely Content Types | CMS Schema / Page Builder Blueprints | **Tactical Playbook & Pitch Markings** — standardized diagrams and fixed field boundaries that let coaches swap plays cleanly without redrawing the stadium |
 
 ## Repository Structure
 
@@ -77,6 +91,14 @@ aem-scada-project/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                       # Layer 6: GitHub Actions CI/CD (OSGi Maven + Python pytest)
+├── aem-reference/                       # Valid AEM / AEMaaCS FileVault JCR XML reference definitions
+│   ├── README.md                        # Mapping of Touch UI dialogs, Editable Templates & Core Proxy
+│   ├── apps/scada/components/
+│   │   ├── incident/                    # Component definition & CoralUI 3 _cq_dialog/.content.xml
+│   │   └── alert-teaser/                # Core Components Teaser v2 proxy (sling:resourceSuperType)
+│   └── conf/scada/settings/wcm/
+│       ├── policies/.content.xml        # AEM Content Policies (allowed components & DAM root)
+│       └── templates/scada-incident-page/  # Editable Template (structure, initial, policies)
 ├── dispatcher/                          # Apache Dispatcher tier (httpd:2.4 on :8088)
 │   ├── Dockerfile                       # httpd:2.4 image with mod_cache_disk & CGI invalidation
 │   ├── dispatcher.conf                  # Deny-first security filters, mod_cache_disk, reverse proxy
@@ -97,14 +119,18 @@ aem-scada-project/
 │       └── scada-status/
 │           ├── scada-status.js          # Vanilla JS block (Plant Status banner + filterable list)
 │           └── scada-status.css         # Scoped block stylesheet
-├── scada-osgi-bundle/                   # Layers 3–4: Maven Java 17 OSGi bundle, Sling Models, Servlet & JUnit 5 tests
+├── scada-osgi-bundle/                   # Layers 3–4: Maven Java 17 OSGi bundle, Sling Models, Listener, Servlet & JUnit 5 tests
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/scada/
-│       │   ├── models/ScadaIncidentModel.java
-│       │   ├── models/ScadaRunModeModel.java
-│       │   └── servlets/ScadaReplicationServlet.java   # POST /bin/scada/replicate
+│       │   ├── listeners/ScadaWorkflowAuditListener.java   # Oak ResourceChangeListener writing workflowHistory/*
+│       │   ├── models/DamAssetItem.java                    # DAM nt:file DTO (/content/dam/scada/<assetId>/)
+│       │   ├── models/ScadaIncidentModel.java              # Sling Model + Jackson Exporter (.model.json)
+│       │   ├── models/ScadaRunModeModel.java               # Run-mode detection (author vs. publish)
+│       │   ├── models/WorkflowAuditEntry.java              # Workflow audit trail DTO
+│       │   └── servlets/ScadaReplicationServlet.java       # POST /bin/scada/replicate (incident + workflowHistory)
 │       └── test/java/com/scada/
+│           ├── listeners/ScadaWorkflowAuditListenerTest.java
 │           ├── models/ScadaIncidentModelTest.java
 │           ├── models/ScadaRunModeModelTest.java
 │           └── servlets/ScadaReplicationServletTest.java
@@ -136,7 +162,7 @@ aem-scada-project/
 mvn -B -f scada-osgi-bundle/pom.xml clean package
 ```
 
-This runs all 14 JUnit 5 tests (`ScadaIncidentModelTest`, `ScadaRunModeModelTest`, `ScadaReplicationServletTest`) and produces `scada-osgi-bundle/target/scada-osgi-bundle-1.0.0.jar`.
+This runs all 21 JUnit 5 tests (`ScadaIncidentModelTest`, `ScadaRunModeModelTest`, `ScadaReplicationServletTest`, `ScadaWorkflowAuditListenerTest`) and produces `scada-osgi-bundle/target/scada-osgi-bundle-1.0.0.jar`.
 
 ### 2. Start the Multi-Tier Stack with Docker Compose
 
@@ -272,22 +298,24 @@ Command:
 mvn -B -f scada-osgi-bundle/pom.xml clean package
 ```
 
-Verified output (**14 passed, 0 failed** — full log in [`docs/evidence/maven-tests.log`](docs/evidence/maven-tests.log)):
+Verified output (**21 passed, 0 failed** — full log in [`docs/evidence/maven-tests.log`](docs/evidence/maven-tests.log)):
 
 ```text
 [INFO] -------------------------------------------------------
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
 [INFO] Running com.scada.servlets.ScadaReplicationServletTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.448 s -- in com.scada.servlets.ScadaReplicationServletTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.471 s -- in com.scada.servlets.ScadaReplicationServletTest
+[INFO] Running com.scada.listeners.ScadaWorkflowAuditListenerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.210 s -- in com.scada.listeners.ScadaWorkflowAuditListenerTest
 [INFO] Running com.scada.models.ScadaRunModeModelTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.scada.models.ScadaRunModeModelTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.035 s -- in com.scada.models.ScadaRunModeModelTest
 [INFO] Running com.scada.models.ScadaIncidentModelTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in com.scada.models.ScadaIncidentModelTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in com.scada.models.ScadaIncidentModelTest
 [INFO]
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
 [INFO]
 [INFO] --- maven-jar-plugin:3.3.0:jar (default-jar) @ scada-osgi-bundle ---
 [INFO] Building jar: /home/db/aem-scada-project/scada-osgi-bundle/target/scada-osgi-bundle-1.0.0.jar
@@ -337,48 +365,49 @@ GET  http://localhost:8088/content/scada/incidents.infinity.json -> HTTP 403
 GET  http://localhost:8088/bin/scada/replicate -> HTTP 403
 GET  http://localhost:8088/apps/scada/components/dashboard/dashboard.html -> HTTP 403
 GET  http://localhost:8088/unknown-path -> HTTP 403
-POST http://localhost:8088/content/scada/incidents/inc-multi-e2e.html -> HTTP 403
+POST http://localhost:8088/content/scada/incidents/inc-wf-e2e.html -> HTTP 403
+POST http://localhost:8088/content/dam/scada/COMP-04 -> HTTP 403
 ```
 
 #### B. Apache Dispatcher `mod_cache_disk` Caching (`X-Cache` & `Age`)
 
 ```text
 --- Request 1: GET /content/scada/incidents.html ---
-HTTP/1.1 200 OK
-Content-Type: text/html;charset=utf-8
-X-Cache: MISS from dispatcher
-X-Cache-Detail: "cache miss: attempting entity save" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
+HTTP 200 | X-Cache: MISS from dispatcher | X-Cache-Detail: "cache miss: attempting entity save" from dispatcher | X-Dispatcher: AEM-SCADA-Dispatcher
 
 --- Request 2 (2s later): GET /content/scada/incidents.html ---
-HTTP/1.1 200 OK
-Age: 2
-X-Cache: HIT from dispatcher
-X-Cache-Detail: "cache hit" from dispatcher
-X-Dispatcher: AEM-SCADA-Dispatcher
-Content-Type: text/html;charset=utf-8
+HTTP 200 | Age: 6 | X-Cache: HIT from dispatcher | X-Cache-Detail: "cache hit" from dispatcher | X-Dispatcher: AEM-SCADA-Dispatcher
 ```
 
-#### C. Author -> Publish Replication (`POST /bin/scada/replicate`) & Cache Invalidation
+#### C. Full Workflow Lifecycle (`OPEN -> DISPATCHED -> RESOLVED`), Audit Trail & Replication
 
-1. Created `inc-multi-e2e` on Author (`:8080`) -> `HTTP 201`; verified Publish (`:8081`) returned `HTTP 404` prior to replication.
-2. Triggered `POST http://localhost:8080/bin/scada/replicate` (`path=/content/scada/incidents/inc-multi-e2e`):
+1. Confirmed `com.scada.listeners.ScadaWorkflowAuditListener` and `com.scada.servlets.ScadaReplicationServlet` are `active` in Author's OSGi console.
+2. Created `inc-wf-e2e` (`assetId=COMP-04`, `status=OPEN`) on Author (`:8080`) -> `HTTP 201`; verified Publish (`:8081`) returned `HTTP 404` before replication, and `ScadaWorkflowAuditListener` wrote the `INCIDENT_OPENED` (`OPEN`) node under `workflowHistory/`.
+3. Transitioned `OPEN -> DISPATCHED` (`dispatchedTo=Ops Team Alpha`) and `DISPATCHED -> RESOLVED` (`resolvedBy=Shift Lead Maria`) on Author (`:8080`), confirming all 3 immutable audit entries (`OPEN`, `DISPATCHED`, `RESOLVED`) were recorded chronologically under `/content/scada/incidents/inc-wf-e2e/workflowHistory/*`.
+4. Triggered `POST http://localhost:8080/bin/scada/replicate` (`path=/content/scada/incidents/inc-wf-e2e`):
    ```json
    {
-       "replicated": true,
-       "path": "/content/scada/incidents/inc-multi-e2e",
-       "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-multi-e2e",
-       "publishStatus": 201,
-       "status": "OPEN",
-       "dispatchedTo": "",
-       "cacheInvalidated": true,
-       "dispatcherStatus": 200
+     "replicated": true,
+     "path": "/content/scada/incidents/inc-wf-e2e",
+     "publishUrl": "http://sling-publish:8080/content/scada/incidents/inc-wf-e2e",
+     "publishStatus": 201,
+     "status": "RESOLVED",
+     "dispatchedTo": "Ops Team Alpha",
+     "resolvedBy": "Shift Lead Maria",
+     "workflowHistorySynced": 3,
+     "cacheInvalidated": true,
+     "dispatcherStatus": 200
    }
    ```
-3. Verified Dispatcher (`:8088/content/scada/incidents.html`) immediately returned `X-Cache: MISS from dispatcher` (cache invalidated) with `inc-multi-e2e` present, and `/content/scada/incidents/inc-multi-e2e.model.json` returned `200 OK` and cached (`MISS` -> `HIT`, `Age: 2`).
-4. Verified run-mode isolation: Author (`:8080`) rendered `#dispatch-form`, while Publish/Dispatcher (`:8088`) rendered `Public Read-Only View` (omitting `#dispatch-form`), rejected `POST http://localhost:8081/bin/scada/replicate` with `HTTP 403`, and rejected anonymous writes to Publish (`HTTP 422`).
-5. Dispatched `Ops Team Alpha` on Author (`:8080`), re-replicated via `POST /bin/scada/replicate` (`publishStatus: 200`, `cacheInvalidated: true`, `dispatcherStatus: 200`), and verified Dispatcher (`:8088/content/scada/incidents/inc-multi-e2e.model.json`) returned `X-Cache: MISS` with updated `"status": "DISPATCHED"`, `"dispatched": true`, `"dispatchedTo": "Ops Team Alpha"`.
-6. Verified `python3 simulator/scada_sim.py --replicate` created a live incident on Author and replicated it end-to-end (`replicated: true`, `cacheInvalidated: true`, `dispatcherStatus: 200`).
+5. Verified Publish (`:8081`) persisted all 3 `workflowHistory/*` nodes directly and rejected `POST /bin/scada/replicate` with `HTTP 403`.
+6. Verified Dispatcher (`:8088`) served fresh (`X-Cache: MISS` -> `HIT`, `Age: 3`) `.model.json` and read-only `.html` containing all 3 `workflowHistory` entries and `RESOLVED` state while omitting `#dispatch-form`, `#resolve-form`, and `#dam-upload-form`.
+
+#### D. AEM DAM Upload (`/content/dam/scada/COMP-04/`) & Incident Page Visibility
+
+1. Uploaded sample inspection image `comp04_thermal_scan.png` to Author `/content/dam/scada/COMP-04` (`HTTP 201`).
+2. Verified JCR storage at `/content/dam/scada/COMP-04/comp04_thermal_scan.png.2.json`: `"jcr:primaryType": "nt:file"` with `jcr:content` (`"jcr:primaryType": "nt:resource"`, `"jcr:mimeType": "image/png"`, `":jcr:data": 70`).
+3. Verified visibility on the incident page (`.html` gallery and `.model.json` `damAssets` array) on Author (`:8080`) and, after syncing the DAM asset to Publish, confirmed cached delivery (`X-Cache: MISS` -> `HIT`, `Age: 2`) and HTML visibility via Dispatcher (`:8088`).
+4. Verified `python3 simulator/scada_sim.py --replicate` created a live incident and replicated it with `workflowHistorySynced: 1`, `cacheInvalidated: true`, `dispatcherStatus: 200`.
 
 ## Cleanup
 

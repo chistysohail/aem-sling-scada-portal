@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jcr:root
+    xmlns:sling="http://sling.apache.org/jcr/sling/1.0"
+    xmlns:cq="http://www.day.com/jcr/cq/1.0"
+    xmlns:jcr="http://www.jcp.org/jcr/1.0"
+    xmlns:nt="http://www.jcp.org/jcr/nt/1.0"
+    jcr:primaryType="cq:Page">
+    <jcr:content
+        jcr:primaryType="nt:unstructured"
+        jcr:title="SCADA Portal Component Policies"/>
+    <scada jcr:primaryType="nt:unstructured">
+        <components jcr:primaryType="nt:unstructured">
+            <page jcr:primaryType="nt:unstructured">
+                <policy_scada_page
+                    jcr:primaryType="nt:unstructured"
+                    jcr:title="SCADA Incident Page Policy"
+                    sling:resourceType="wcm/core/components/policy/policy"
+                    clientlibs="[scada.site]"
+                    clientlibsAsync="false"/>
+            </page>
+            <container jcr:primaryType="nt:unstructured">
+                <policy_root_container
+                    jcr:primaryType="nt:unstructured"
+                    jcr:title="SCADA Root Layout Container"
+                    sling:resourceType="wcm/core/components/policy/policy"
+                    components="[scada/components/container,cq/experience-fragments/editor/components/experiencefragment]"
+                    layoutDisabled="false"/>
+                <policy_incident_main
+                    jcr:primaryType="nt:unstructured"
+                    jcr:title="SCADA Incident Authoring Container"
+                    sling:resourceType="wcm/core/components/policy/policy"
+                    components="[group:SCADA Operations - Content,scada/components/incident,scada/components/alert-teaser]"
+                    layoutDisabled="false"/>
+            </container>
+            <incident jcr:primaryType="nt:unstructured">
+                <policy_scada_incident
+                    jcr:primaryType="nt:unstructured"
+                    jcr:title="SCADA Incident Component Policy"
+                    sling:resourceType="wcm/core/components/policy/policy"
+                    allowDamUploads="{Boolean}true"
+                    damRootPath="/content/dam/scada"
+                    workflowLifecycleEnabled="{Boolean}true"/>
+            </incident>
+            <alert-teaser jcr:primaryType="nt:unstructured">
+                <policy_scada_teaser
+                    jcr:primaryType="nt:unstructured"
+                    jcr:title="SCADA Alert Teaser Proxy Policy"
+                    sling:resourceType="wcm/core/components/policy/policy"
+                    actionsDisabled="false"
+                    descriptionHidden="false"
+                    imageDelegate="core/wcm/components/image/v3/image"
+                    linkDisabled="false"
+                    pretitleHidden="false"
+                    titleHidden="false"
+                    titleType="h2"/>
+            </alert-teaser>
+        </components>
+    </scada>
+</jcr:root>

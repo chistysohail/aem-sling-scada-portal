@@ -63,15 +63,20 @@ class ScadaReplicationServletTest {
     }
 
     private static Resource mockResource(Map<String, Object> props) {
+        return mockResource(props, Map.of());
+    }
+
+    private static Resource mockResource(Map<String, Object> props, Map<String, Resource> children) {
         ValueMap valueMap = new ValueMapDecorator(props);
         return (Resource) Proxy.newProxyInstance(
             Resource.class.getClassLoader(),
             new Class<?>[] {Resource.class},
-            (proxy, method, args) -> {
-                if ("getValueMap".equals(method.getName())) {
-                    return valueMap;
-                }
-                throw new UnsupportedOperationException(method.getName());
+            (proxy, method, args) -> switch (method.getName()) {
+                case "getValueMap" -> valueMap;
+                case "getChild" -> children.get(args[0]);
+                case "getChildren" -> List.copyOf(children.values());
+                case "getName" -> props.getOrDefault("_name", "");
+                default -> throw new UnsupportedOperationException(method.getName());
             }
         );
     }
@@ -232,5 +237,63 @@ class ScadaReplicationServletTest {
 
         assertEquals(502, resp.status);
         assertTrue(resp.body().contains("Failed to push incident to publish"));
+    }
+
+    @Test
+    void replicatesResolvedIncidentAndWorkflowHistoryToPublish() throws Exception {
+        List<RecordedCall> calls = new ArrayList<>();
+        Map<String, String> env = Map.of(
+            ScadaReplicationServlet.ENV_RUN_MODE, "author",
+            ScadaReplicationServlet.ENV_PUBLISH_URL, "http://sling-publish:8080",
+            ScadaReplicationServlet.ENV_PUBLISH_USER, "admin",
+            ScadaReplicationServlet.ENV_PUBLISH_PASSWORD, "admin",
+            ScadaReplicationServlet.ENV_DISPATCHER_INVALIDATE_URL, "http://dispatcher:80/dispatcher/invalidate.cache"
+        );
+
+        ScadaReplicationServlet servlet = new ScadaReplicationServlet(
+            env::get,
+            (url, headers, body, user, pass) -> {
+                calls.add(new RecordedCall(url, headers, body, user, pass));
+                return new ScadaReplicationServlet.HttpResult(200, "{\"ok\":true}");
+            }
+        );
+
+        Resource auditEntry = mockResource(Map.of(
+            "_name", "entry-1",
+            "status", "RESOLVED",
+            "action", "INCIDENT_RESOLVED",
+            "eventType", "CHANGED",
+            "actor", "Shift Lead Maria",
+            "timestamp", "2026-12-12T06:05:00Z",
+            "summary", "Incident resolved by Shift Lead Maria"
+        ));
+        Resource historyFolder = mockResource(Map.of("_name", "workflowHistory"), Map.of("entry-1", auditEntry));
+
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("jcr:primaryType", "nt:unstructured");
+        props.put("sling:resourceType", "scada/components/incident");
+        props.put("assetId", "COMP-04");
+        props.put("severity", "CRITICAL");
+        props.put("status", "RESOLVED");
+        props.put("dispatchedTo", "Ops Team Alpha");
+        props.put("resolvedBy", "Shift Lead Maria");
+
+        String path = "/content/scada/incidents/inc-wf-01";
+        Resource incident = mockResource(props, Map.of("workflowHistory", historyFolder));
+        ResponseCapture resp = new ResponseCapture();
+
+        servlet.doPost(mockRequest("admin", path, Map.of(path, incident)), resp.asProxy());
+
+        assertEquals(200, resp.status);
+        assertTrue(resp.body().contains("\"status\":\"RESOLVED\""));
+        assertTrue(resp.body().contains("\"resolvedBy\":\"Shift Lead Maria\""));
+        assertTrue(resp.body().contains("\"workflowHistorySynced\":1"));
+
+        // Calls: 1) incident node, 2) workflowHistory folder, 3) entry-1, 4) dispatcher flush
+        assertEquals(4, calls.size());
+        assertTrue(calls.get(0).body().contains("resolvedBy=Shift+Lead+Maria"));
+        assertEquals("http://sling-publish:8080/content/scada/incidents/inc-wf-01/workflowHistory", calls.get(1).url());
+        assertEquals("http://sling-publish:8080/content/scada/incidents/inc-wf-01/workflowHistory/entry-1", calls.get(2).url());
+        assertEquals("http://dispatcher:80/dispatcher/invalidate.cache", calls.get(3).url());
     }
 }

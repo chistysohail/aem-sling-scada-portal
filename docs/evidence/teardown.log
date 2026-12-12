@@ -1,3 +1,6 @@
+=== Teardown Timestamp (UTC) ===
+2026-12-12T05:41:10Z
+=== docker compose down ===
  Container sling-bootstrap  Stopping
  Container aem-dispatcher  Stopping
  Container sling-bootstrap  Stopped
@@ -16,3 +19,19 @@
  Container sling-publish  Removed
  Network aem-scada-project_aem-scada-net  Removing
  Network aem-scada-project_aem-scada-net  Removed
+=== Running Docker containers (docker ps) ===
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+=== Running container count ===
+0
+=== GCP Resource Verification (project-05778878-b8ca-4804-b1f) ===
+Cloud Run services:
+Listed 0 items.
+Compute instances (GCE):
+WARNING: Some requests did not succeed.
+ - Required 'compute.instances.list' permission for 'projects/project-05778878-b8ca-4804-b1f'
+
+Listed 0 items.
+Cloud SQL instances:
+Listed 0 items.
+Terraform files in repo:
+0

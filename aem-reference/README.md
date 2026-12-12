@@ -1,0 +1,13 @@
+# AEM Authoring Reference Module (`aem-reference/`)
+
+This module contains valid **Adobe Experience Manager (AEM / AEMaaCS)** FileVault JCR XML definitions demonstrating standard AEM Authoring patterns alongside the live Apache Sling runtime:
+
+| AEM Capability | File Path | Purpose |
+| :--- | :--- | :--- |
+| **Touch UI Authoring Dialog** | [`apps/scada/components/incident/_cq_dialog/.content.xml`](apps/scada/components/incident/_cq_dialog/.content.xml) | Granite UI / CoralUI 3 dialog with 3 tabs (`Incident Telemetry`, `Workflow Lifecycle`, `DAM Inspection Media`) mapping directly to `ScadaIncidentModel` JCR properties (`assetId`, `severity`, `alertMessage`, `aiSop`, `status`, `dispatchedTo`, `resolvedBy`, `inspectionAssetPath`). |
+| **Component Definition** | [`apps/scada/components/incident/.content.xml`](apps/scada/components/incident/.content.xml) | Registers `scada/components/incident` under `componentGroup="SCADA Operations - Content"`. |
+| **Core Components Proxy** | [`apps/scada/components/alert-teaser/.content.xml`](apps/scada/components/alert-teaser/.content.xml) | Proxy component using `sling:resourceSuperType="core/wcm/components/teaser/v2/teaser"` (plus Sling Resource Merger dialog extension in [`_cq_dialog/.content.xml`](apps/scada/components/alert-teaser/_cq_dialog/.content.xml)). |
+| **Editable Template Definition** | [`conf/scada/settings/wcm/templates/scada-incident-page/.content.xml`](conf/scada/settings/wcm/templates/scada-incident-page/.content.xml) | Enables the `scada-incident-page` Editable Template under `/conf/scada`. |
+| **Editable Template Structure** | [`conf/scada/settings/wcm/templates/scada-incident-page/structure/.content.xml`](conf/scada/settings/wcm/templates/scada-incident-page/structure/.content.xml) | Locks Header/Footer Experience Fragments, unlocks the main `editable="true"` layout container, and defines responsive breakpoints (`phone`, `tablet`). |
+| **Editable Template Initial Content** | [`conf/scada/settings/wcm/templates/scada-incident-page/initial/.content.xml`](conf/scada/settings/wcm/templates/scada-incident-page/initial/.content.xml) | Pre-populates new incident pages with a `scada/components/incident` component in `OPEN` status. |
+| **Editable Template Policy Mappings & Policies** | [`conf/scada/settings/wcm/templates/scada-incident-page/policies/.content.xml`](conf/scada/settings/wcm/templates/scada-incident-page/policies/.content.xml) & [`conf/scada/settings/wcm/policies/.content.xml`](conf/scada/settings/wcm/policies/.content.xml) | Maps allowed component groups, DAM root path (`/content/dam/scada`), and Core Teaser v2 proxy settings via AEM Content Policies. |

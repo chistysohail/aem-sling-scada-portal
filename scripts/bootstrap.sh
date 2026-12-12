@@ -50,6 +50,27 @@ provision_instance() {
     -F "sling:resourceType=scada/components/dashboard" \
     "${url}/content/scada/incidents" > /dev/null
 
+  # Create AEM-style DAM folder tree (/content/dam/scada)
+  curl -fsS -u "${SLING_USER}:${SLING_PASS}" -F "jcr:primaryType=sling:Folder" "${url}/content/dam" > /dev/null
+  curl -fsS -u "${SLING_USER}:${SLING_PASS}" -F "jcr:primaryType=sling:Folder" "${url}/content/dam/scada" > /dev/null
+
+  # Provision genuine JCR System User (rep:SystemUser), ACLs & OSGi ServiceUserMapper
+  # mapping for ScadaWorkflowAuditListener via Sling ServiceUser WebConsole
+  curl -s -o /dev/null -u "${SLING_USER}:${SLING_PASS}" \
+    -F "name=scada-workflow-user" \
+    -F "userPath=system/scada" \
+    -F "bundle=com.scada.scada-osgi-bundle" \
+    -F "subService=scada-workflow-service" \
+    -F "appPath=/apps/scada" \
+    -F "acl-path-0=/content/scada" \
+    -F "acl-privilege-0=jcr:all" \
+    -F "acl-path-1=/content/dam/scada" \
+    -F "acl-privilege-1=jcr:all" \
+    "${url}/system/console/serviceusers"
+
+  # Wait briefly for JcrInstaller to pick up /apps/scada/config OSGi service user mapping
+  sleep 2
+
   # Install & start OSGi bundle if built JAR is present
   if [ -f "${BUNDLE_JAR}" ]; then
     echo "[bootstrap] Installing OSGi bundle ${BUNDLE_JAR} to ${name}..."
@@ -60,10 +81,19 @@ provision_instance() {
       -F "bundlefile=@${BUNDLE_JAR}" \
       "${url}/system/console/bundles" > /dev/null
 
-    # Wait briefly for bundle activation
-    sleep 2
-    state=$(curl -fsS -u "${SLING_USER}:${SLING_PASS}" "${url}/system/console/bundles/com.scada.scada-osgi-bundle.json" || true)
-    echo "[bootstrap] ${name} OSGi bundle status: $(printf '%s' "$state" | grep -o '"state":"[^"]*"' | head -n 1 || echo 'unknown')"
+    # Wait until bundle reaches Active state
+    b_attempt=0
+    b_state="unknown"
+    while [ "$b_attempt" -lt 20 ]; do
+      state_json=$(curl -fsS -u "${SLING_USER}:${SLING_PASS}" "${url}/system/console/bundles/com.scada.scada-osgi-bundle.json" || true)
+      b_state=$(printf '%s' "$state_json" | grep -o '"state":"[^"]*"' | head -n 1 || echo 'unknown')
+      if [ "$b_state" = '"state":"Active"' ]; then
+        break
+      fi
+      b_attempt=$((b_attempt + 1))
+      sleep 2
+    done
+    echo "[bootstrap] ${name} OSGi bundle status: ${b_state}"
   else
     echo "[bootstrap] WARNING: OSGi bundle JAR not found at ${BUNDLE_JAR}. Run 'mvn -B -f scada-osgi-bundle/pom.xml clean package' and re-run bootstrap." >&2
   fi

@@ -11,4 +11,4 @@ simulator/test_scada_sim.py::test_post_incident PASSED                   [ 60%]
 simulator/test_scada_sim.py::test_replicate_incident PASSED              [ 80%]
 simulator/test_scada_sim.py::test_post_incident_with_replication PASSED  [100%]
 
-============================== 5 passed in 0.03s ===============================
+============================== 5 passed in 0.04s ===============================
