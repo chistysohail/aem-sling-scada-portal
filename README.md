@@ -38,6 +38,20 @@ flowchart LR
 | **Layer 5: Modern Edge Frontend** | **EDS Plant Status Page** | [`eds-status-page/`](eds-status-page/) | **Adobe Edge Delivery Services (EDS)** (Zero-Framework Vanilla JS/CSS) | Semantic `index.html` + `scripts/aem-eds.js` runtime + self-contained `blocks/scada-status/` block fetching `/content/scada/incidents.1.json` with automatic offline/GitHub Pages snapshot fallback. |
 | **Layer 6: Cloud Manager-style CI/CD** | **Automated Build & Test Pipeline** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | **GitHub Actions** (Java 21 Maven + Python 3.11 pytest) | Runs `mvn -B clean package` (verifying JUnit 5 tests and the OSGi JAR artifact) and `pytest -v` on every push and pull request to `main`. |
 
+## AEM / Apache Sling vs. Enterprise Stack Analogy Table
+
+For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosystems, this table maps every layer of the AEM / Apache Sling SCADA portal to its familiar enterprise equivalents:
+
+| Layer / Capability | AEM / Apache Sling (This Project) | Core Responsibility | .NET / Azure Equivalent | Spring Boot / Modern Web Equivalent |
+| :--- | :--- | :--- | :--- | :--- |
+| **Layer 1** | **Apache Sling + JCR (Oak)** | Resource-first REST & hierarchical content store | ASP.NET Core + Azure Cosmos DB | Spring Web + MongoDB (Document Store) |
+| **Layer 2** | **Java OSGi Bundle + Sling Models** | Modular runtime services & ViewModels | .NET DI Services + ViewModels | Spring Beans (`@Service`) + ViewModels / DTOs |
+| **Layer 3** | **HTL (Sightly) Templates** | Secure server-side HTML rendering | ASP.NET Core Razor Pages | Thymeleaf Templates |
+| **Layer 4** | **Sling Model Exporter (`.model.json`)** | Built-in headless JSON API | ASP.NET Core Web API (`[ApiController]`) | Spring `@RestController` + Jackson |
+| **Layer 5** | **EDS-style Vanilla JS Status Page** | Zero-framework edge-ready frontend | Azure Static Web App | React SPA (CDN / Edge-hosted) |
+| **Layer 6** | **GitHub Actions CI/CD + Maven/pytest** | Automated build & test pipeline | Azure DevOps Pipelines | GitHub Actions + Maven / pytest |
+| **Interactive Dispatch** | **Sling POST Servlet** | Direct resource mutation without custom controller boilerplate | Custom `[HttpPost]` Controller + EF Core | Custom `@PostMapping` Controller + Spring Data JPA |
+
 ## Repository Structure
 
 ```text
@@ -233,6 +247,144 @@ Sample `.model.json` response (includes computed `priorityLevel` and `escalated`
   "priorityLevel": "P1 - IMMEDIATE DISPATCH"
 }
 ```
+
+## Verification & Test Logs
+
+All automated unit tests and live end-to-end Apache Sling dispatch checks were executed and verified locally against the running stack.
+
+### 1. Java OSGi Unit Tests (`mvn -B clean package`)
+
+Command:
+
+```bash
+mvn -B -f scada-osgi-bundle/pom.xml clean package
+```
+
+Verified output (**5 passed, 0 failed** in `com.scada.models.ScadaIncidentModelTest`):
+
+```text
+[INFO] --- maven-surefire-plugin:3.2.5:test (default-test) @ scada-osgi-bundle ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.scada.models.ScadaIncidentModelTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.273 s -- in com.scada.models.ScadaIncidentModelTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO] --- maven-jar-plugin:3.3.0:jar (default-jar) @ scada-osgi-bundle ---
+[INFO] Building jar: /home/db/aem-scada-project/scada-osgi-bundle/target/scada-osgi-bundle-1.0.0.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+```
+
+### 2. Python SCADA Simulator Tests (`pytest -v simulator/`)
+
+Command:
+
+```bash
+pytest -v simulator/
+```
+
+Verified output (**3 passed, 0 failed** in `simulator/test_scada_sim.py`):
+
+```text
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/db/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/db/aem-scada-project
+collecting ...
+collected 3 items
+
+simulator/test_scada_sim.py::test_generate_mock_alert_structure PASSED   [ 33%]
+simulator/test_scada_sim.py::test_build_sling_payload PASSED             [ 66%]
+simulator/test_scada_sim.py::test_post_incident PASSED                   [100%]
+
+============================== 3 passed in 0.06s ===============================
+```
+
+### 3. Live E2E Apache Sling Dispatch Verification
+
+Verified against the live `aem-scada` Docker container (`http://localhost:8080`) using a freshly created `OPEN` incident (`/content/scada/incidents/inc-e2e-dispatch`):
+
+#### A. GET Before Dispatch (`.model.json` & Detail HTML)
+
+```bash
+curl -s -u admin:admin http://localhost:8080/content/scada/incidents/inc-e2e-dispatch.model.json | python3 -m json.tool
+```
+
+```json
+{
+    "assetId": "COMP-04",
+    "severity": "CRITICAL",
+    "alertMessage": "High Discharge Pressure (145 PSI)",
+    "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI.",
+    "status": "OPEN",
+    "dispatchedTo": "",
+    "dispatched": false,
+    "priorityLevel": "P1 - IMMEDIATE DISPATCH",
+    "escalated": true
+}
+```
+
+Detail HTML (`inc-e2e-dispatch.html`) before dispatch renders the interactive dispatch form (`#dispatch-form` and `"Dispatch Field Crew"` submit button).
+
+#### B. POST Interactive Dispatch (`status=DISPATCHED` & `dispatchedTo`)
+
+```bash
+curl -s -i -u admin:admin \
+  -H "Accept: application/json" \
+  -d "status=DISPATCHED" \
+  --data-urlencode "dispatchedTo=Ops Team Alpha" \
+  http://localhost:8080/content/scada/incidents/inc-e2e-dispatch
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json;charset=utf-8
+
+{"referer":"","path":"/content/scada/incidents/inc-e2e-dispatch","parentLocation":"/scada/incidents","location":"/scada/incidents/inc-e2e-dispatch","status.message":"OK","title":"Content modified /content/scada/incidents/inc-e2e-dispatch","status.code":200,"changes":[{"type":"modified","argument":"/content/scada/incidents/inc-e2e-dispatch/status"},{"type":"modified","argument":"/content/scada/incidents/inc-e2e-dispatch/dispatchedTo"}]}
+```
+
+#### C. GET After Dispatch (`.model.json` showing `"dispatched": true`)
+
+```bash
+curl -s -u admin:admin http://localhost:8080/content/scada/incidents/inc-e2e-dispatch.model.json | python3 -m json.tool
+```
+
+```json
+{
+    "assetId": "COMP-04",
+    "severity": "CRITICAL",
+    "alertMessage": "High Discharge Pressure (145 PSI)",
+    "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI.",
+    "status": "DISPATCHED",
+    "dispatchedTo": "Ops Team Alpha",
+    "dispatched": true,
+    "priorityLevel": "P1 - IMMEDIATE DISPATCH",
+    "escalated": true
+}
+```
+
+#### D. Updated Detail & Dashboard HTL Views (`.html`)
+
+- **Incident Detail (`inc-e2e-dispatch.html`)**: Replaces the dispatch form with the green confirmation banner and badge:
+  ```html
+  DISPATCHED<span> &mdash; Crew Assigned: Ops Team Alpha</span>
+  <span ...>DISPATCHED</span>
+  <span ...>Field crew dispatched<span>: Ops Team Alpha</span></span>
+  ```
+- **Operations Dashboard (`/content/scada/incidents.html`)**: Updates the incident card with `data-status="DISPATCHED"`, the green `DISPATCHED` status pill, and assigned crew metadata:
+  ```html
+  <article class="incident-card" data-severity="CRITICAL" data-status="DISPATCHED">
+    ...
+    <p class="dispatched-crew">Dispatched to: Ops Team Alpha</p>
+  ```
 
 ## Cleanup
 
