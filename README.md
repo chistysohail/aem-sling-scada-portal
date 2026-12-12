@@ -1,4 +1,5 @@
 # AI-Assisted SCADA Incident & SOP Portal (10-Layer Multi-Tier AEM / Apache Sling Architecture)
+<img width="1644" height="929" alt="image" src="https://github.com/user-attachments/assets/a3bf3c8b-620c-491b-b190-b8714a581d08" />
 
 An open-source **AI-Assisted SCADA Incident & Standard Operating Procedure (SOP) Portal** built across the full **10-Layer Multi-Tier AEM / Apache Sling Architecture**, running as a **production-style multi-tier Docker Compose topology (Author -> Publish -> Apache Dispatcher)**.
 
