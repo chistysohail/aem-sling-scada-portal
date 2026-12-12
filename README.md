@@ -40,17 +40,17 @@ flowchart LR
 
 ## AEM / Apache Sling vs. Enterprise Stack Analogy Table
 
-For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosystems, this table maps every layer of the AEM / Apache Sling SCADA portal to its familiar enterprise equivalents:
+For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosystems—or anyone looking for a plain-English mental model—this table maps every layer of the AEM / Apache Sling SCADA portal to its enterprise equivalents and a soccer match analogy:
 
-| Layer / Capability | AEM / Apache Sling (This Project) | Core Responsibility | .NET / Azure Equivalent | Spring Boot / Modern Web Equivalent |
-| :--- | :--- | :--- | :--- | :--- |
-| **Layer 1** | **Apache Sling + JCR (Oak)** | Resource-first REST & hierarchical content store | ASP.NET Core + Azure Cosmos DB | Spring Web + MongoDB (Document Store) |
-| **Layer 2** | **Java OSGi Bundle + Sling Models** | Modular runtime services & ViewModels | .NET DI Services + ViewModels | Spring Beans (`@Service`) + ViewModels / DTOs |
-| **Layer 3** | **HTL (Sightly) Templates** | Secure server-side HTML rendering | ASP.NET Core Razor Pages | Thymeleaf Templates |
-| **Layer 4** | **Sling Model Exporter (`.model.json`)** | Built-in headless JSON API | ASP.NET Core Web API (`[ApiController]`) | Spring `@RestController` + Jackson |
-| **Layer 5** | **EDS-style Vanilla JS Status Page** | Zero-framework edge-ready frontend | Azure Static Web App | React SPA (CDN / Edge-hosted) |
-| **Layer 6** | **GitHub Actions CI/CD + Maven/pytest** | Automated build & test pipeline | Azure DevOps Pipelines | GitHub Actions + Maven / pytest |
-| **Interactive Dispatch** | **Sling POST Servlet** | Direct resource mutation without custom controller boilerplate | Custom `[HttpPost]` Controller + EF Core | Custom `@PostMapping` Controller + Spring Data JPA |
+| Layer / Capability | AEM / Apache Sling (This Project) | Core Responsibility | .NET / Azure Equivalent | Spring Boot / Modern Web Equivalent | Layman Analogy (Soccer Match) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Layer 1** | **Apache Sling + JCR (Oak)** | Resource-first REST & hierarchical content store | ASP.NET Core + Azure Cosmos DB | Spring Web + MongoDB (Document Store) | **Official Match Sheet** — authoritative record of lineups, scores, and match events |
+| **Layer 2** | **Java OSGi Bundle + Sling Models** | Modular runtime services & ViewModels | .NET DI Services + ViewModels | Spring Beans (`@Service`) + ViewModels / DTOs | **Referee & VAR Booth** — applies the rules, reviews incidents, and calculates official calls |
+| **Layer 3** | **HTL (Sightly) Templates** | Secure server-side HTML rendering | ASP.NET Core Razor Pages | Thymeleaf Templates | **Stadium Scoreboard** — displays formatted live match details directly for the in-stadium crowd |
+| **Layer 4** | **Sling Model Exporter (`.model.json`)** | Built-in headless JSON API | ASP.NET Core Web API (`[ApiController]`) | Spring `@RestController` + Jackson | **Live Broadcast Stats Feed** — structured live data stream delivered to broadcasters and apps |
+| **Layer 5** | **EDS-style Vanilla JS Status Page** | Zero-framework edge-ready frontend | Azure Static Web App | React SPA (CDN / Edge-hosted) | **Lightweight Fan Ticker** — fast, bare-bones live score ticker for fans checking in anywhere |
+| **Layer 6** | **GitHub Actions CI/CD + Maven/pytest** | Automated build & test pipeline | Azure DevOps Pipelines | GitHub Actions + Maven / pytest | **Pre-Match Training Drills** — routine checks and scrimmages verifying the team before kickoff |
+| **Interactive Dispatch** | **Sling POST Servlet** | Direct resource mutation without custom controller boilerplate | Custom `[HttpPost]` Controller + EF Core | Custom `@PostMapping` Controller + Spring Data JPA | **Substitutions** — direct touchline updates that immediately change the official match sheet |
 
 ## Repository Structure
 
