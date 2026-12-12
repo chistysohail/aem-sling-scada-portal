@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCADA Incident Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      background-color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #1e293b;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .header {
+      background-color: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+    .header-eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .stat-pill {
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 14px;
+      text-align: center;
+      min-width: 82px;
+    }
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+    }
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+    .stat-pill.critical .stat-value { color: #f87171; }
+    .stat-pill.warning .stat-value { color: #fbbf24; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .filter-btn {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #334155;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .filter-btn:hover {
+      background-color: #e2e8f0;
+    }
+    .filter-btn.active {
+      background-color: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .filter-btn.active[data-filter="CRITICAL"] {
+      background-color: #dc2626;
+      border-color: #dc2626;
+    }
+    .filter-btn.active[data-filter="WARNING"] {
+      background-color: #d97706;
+      border-color: #d97706;
+    }
+    .visible-summary {
+      font-size: 13px;
+      color: #64748b;
+      font-weight: 500;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .incident-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-top: 4px solid #475569;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .incident-card[data-severity="CRITICAL"] {
+      border-top-color: #dc2626;
+    }
+    .incident-card[data-severity="WARNING"] {
+      border-top-color: #d97706;
+    }
+    .incident-card.hidden {
+      display: none;
+    }
+    .card-body {
+      padding: 20px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .asset-id {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .incident-id {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .severity-badge {
+      display: inline-block;
+      background-color: #475569;
+      color: #ffffff;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .incident-card[data-severity="CRITICAL"] .severity-badge {
+      background-color: #dc2626;
+    }
+    .incident-card[data-severity="WARNING"] .severity-badge {
+      background-color: #d97706;
+    }
+    .alert-message {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e293b;
+      line-height: 1.5;
+      margin: 0 0 12px 0;
+    }
+    .sop-preview {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin: 0;
+    }
+    .card-footer {
+      padding: 12px 20px;
+      background-color: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .detail-link {
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .detail-link:hover {
+      text-decoration: underline;
+    }
+    .empty-state {
+      display: none;
+      background-color: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 32px;
+      text-align: center;
+      color: #64748b;
+      font-size: 14px;
+    }
+    .empty-state.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="header-eyebrow">Apache Sling &middot; SCADA Operations</div>
+        <h1>SCADA Incident Dashboard</h1>
+      </div>
+      <div class="stats" aria-label="Incident counts">
+        <div class="stat-pill">
+          <div class="stat-label">Total</div>
+          <div class="stat-value" id="stat-all">0</div>
+        </div>
+        <div class="stat-pill critical">
+          <div class="stat-label">Critical</div>
+          <div class="stat-value" id="stat-critical">0</div>
+        </div>
+        <div class="stat-pill warning">
+          <div class="stat-label">Warning</div>
+          <div class="stat-value" id="stat-warning">0</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="filter-group" role="group" aria-label="Filter incidents by severity">
+        <button type="button" class="filter-btn active" data-filter="ALL">All (<span id="btn-count-all">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="CRITICAL">CRITICAL (<span id="btn-count-critical">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="WARNING">WARNING (<span id="btn-count-warning">0</span>)</button>
+      </div>
+      <div class="visible-summary" id="visible-summary">Showing 0 of 0 incidents</div>
+    </div>
+
+    <main class="card-grid" id="incident-grid" data-sly-list.child="${resource.listChildren}">
+      <article class="incident-card" data-severity="${child.valueMap.severity}">
+        <div class="card-body">
+          <div class="card-top">
+            <div>
+              <h2 class="asset-id">${child.valueMap.assetId}</h2>
+              <div class="incident-id">${child.name}</div>
+            </div>
+            <span class="severity-badge">${child.valueMap.severity}</span>
+          </div>
+          <p class="alert-message">${child.valueMap.alertMessage}</p>
+          <p class="sop-preview" data-sly-test="${child.valueMap.aiSop}">${child.valueMap.aiSop}</p>
+        </div>
+        <div class="card-footer">
+          <a class="detail-link" href="${child.path}.html">View Incident &amp; SOP &rarr;</a>
+        </div>
+      </article>
+    </main>
+
+    <div class="empty-state" id="empty-state">No incidents match the selected severity filter.</div>
+  </div>
+
+  <script>
+    (function () {
+      var cards = Array.prototype.slice.call(document.querySelectorAll('.incident-card'));
+      var buttons = Array.prototype.slice.call(document.querySelectorAll('.filter-btn'));
+      var emptyState = document.getElementById('empty-state');
+      var visibleSummary = document.getElementById('visible-summary');
+
+      function normalizeSeverity(card) {
+        return (card.getAttribute('data-severity') || '').trim().toUpperCase();
+      }
+
+      function updateCounts() {
+        var total = cards.length;
+        var critical = 0;
+        var warning = 0;
+
+        cards.forEach(function (card) {
+          var sev = normalizeSeverity(card);
+          if (sev === 'CRITICAL') {
+            critical += 1;
+          } else if (sev === 'WARNING') {
+            warning += 1;
+          }
+        });
+
+        document.getElementById('stat-all').textContent = String(total);
+        document.getElementById('stat-critical').textContent = String(critical);
+        document.getElementById('stat-warning').textContent = String(warning);
+        document.getElementById('btn-count-all').textContent = String(total);
+        document.getElementById('btn-count-critical').textContent = String(critical);
+        document.getElementById('btn-count-warning').textContent = String(warning);
+      }
+
+      function applyFilter(severity) {
+        var visible = 0;
+
+        cards.forEach(function (card) {
+          var matches = severity === 'ALL' || normalizeSeverity(card) === severity;
+          if (matches) {
+            card.classList.remove('hidden');
+            visible += 1;
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+
+        buttons.forEach(function (btn) {
+          var isActive = btn.getAttribute('data-filter') === severity;
+          if (isActive) {
+            btn.classList.add('active');
+            btn.setAttribute('aria-pressed', 'true');
+          } else {
+            btn.classList.remove('active');
+            btn.setAttribute('aria-pressed', 'false');
+          }
+        });
+
+        visibleSummary.textContent = 'Showing ' + visible + ' of ' + cards.length + ' incidents';
+        if (visible === 0) {
+          emptyState.classList.add('visible');
+        } else {
+          emptyState.classList.remove('visible');
+        }
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyFilter(btn.getAttribute('data-filter'));
+        });
+      });
+
+      updateCounts();
+      applyFilter('ALL');
+    })();
+  </script>
+</body>
+</html>
