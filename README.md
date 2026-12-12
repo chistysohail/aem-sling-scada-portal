@@ -1,34 +1,34 @@
-# AI-Assisted SCADA Incident & SOP Portal (AEM / Apache Sling Stack)
+# AI-Assisted SCADA Incident & SOP Portal (10-Layer Multi-Tier AEM / Apache Sling Architecture)
 
-An open-source **AI-Assisted SCADA Incident & Standard Operating Procedure (SOP) Portal** built across all **6 layers of the Adobe Experience Manager (AEM) / Apache Sling** architecture, running as a **production-style multi-tier Docker Compose topology (Author -> Publish -> Apache Dispatcher)**.
+An open-source **AI-Assisted SCADA Incident & Standard Operating Procedure (SOP) Portal** built across the full **10-Layer Multi-Tier AEM / Apache Sling Architecture**, running as a **production-style multi-tier Docker Compose topology (Author -> Publish -> Apache Dispatcher)**.
 
-A Python SCADA simulator generates realistic industrial telemetry alerts paired with 3-step AI-recommended SOPs and publishes them into the **Sling Author (`:8080`)** JCR repository (Apache Jackrabbit Oak) via the **Sling POST Servlet**. Operators drive the full incident workflow lifecycle (**`OPEN -> DISPATCHED -> RESOLVED`**) and upload field inspection media to **AEM-style DAM (`/content/dam/scada/<assetId>/`)** as `nt:file` nodes on Author. An OSGi `ResourceChangeListener` (**`ScadaWorkflowAuditListener`**, backed by a JCR `rep:SystemUser` + `ServiceUserMapper`) automatically records immutable timestamped audit nodes under `<incident>/workflowHistory/*`, and the custom OSGi **Replication Servlet (`POST /bin/scada/replicate`)** pushes the updated incident and `workflowHistory/*` subtree to the read-only **Sling Publish (`:8081`)** tier and fires an AEM-style **Dispatcher cache-invalidation hook (`POST /dispatcher/invalidate.cache`)** on **Apache HTTP Server (`httpd:2.4` on `:8088`)**. The Dispatcher enforces deny-first security filters (blocking `/system/console`, `/crx`, `.infinity.json`, and writes) while caching allowed `.html`, `.model.json`, `.1.json`, and `/content/dam/scada/*` responses on disk via `mod_cache_disk` with `X-Cache` / `Age` headers. Valid **AEM Reference FileVault XMLs** (`aem-reference/`) document Touch UI dialogs, Editable Templates, Content Policies, and a Core Components Teaser v2 proxy alongside the live Sling runtime.
+A Python SCADA simulator generates realistic industrial telemetry alerts paired with 3-step AI-recommended SOPs and publishes them into the **Sling Author (`:8080`)** JCR repository (Apache Jackrabbit Oak) via the **Sling POST Servlet**. Operators drive the full incident workflow lifecycle (**`OPEN -> DISPATCHED -> RESOLVED`**) and upload field inspection media to **AEM-style DAM (`/content/dam/scada/<assetId>/`)** as `nt:file` nodes on Author. An OSGi `ResourceChangeListener` (**`ScadaWorkflowAuditListener`**, backed by a JCR `rep:SystemUser` + `ServiceUserMapper`) automatically records immutable timestamped audit nodes under `<incident>/workflowHistory/*`, and the custom OSGi **Replication Servlet (`POST /bin/scada/replicate`)** pushes the updated incident and `workflowHistory/*` subtree to the read-only **Sling Publish (`:8081`)** tier and fires an AEM-style **Dispatcher cache-invalidation hook (`POST /dispatcher/invalidate.cache`)** on **Apache HTTP Server (`httpd:2.4` on `:8088`)**. The Dispatcher enforces deny-first security filters (blocking `/system/console`, `/crx`, `.infinity.json`, and writes) while caching allowed `.html`, `.model.json`, `.1.json`, and `/content/dam/scada/*` responses on disk via `mod_cache_disk` with `X-Cache` / `Age` headers. Valid **AEM Reference FileVault XMLs** (`aem-reference/`) document Touch UI dialogs, Editable Templates, Content Policies, and a Core Components Teaser v2 proxy alongside the live Sling runtime and automated **GitHub Actions CI/CD** (`.github/workflows/ci.yml`).
 
-## Multi-Tier AEM Architecture
+## 10-Layer Multi-Tier AEM / Apache Sling Architecture
 
 ```mermaid
 flowchart LR
-    SIM["Python SCADA Simulator<br/>(simulator/scada_sim.py)"]
-    OPS["Authenticated Operator<br/>(Author Dispatch, Resolve &amp; DAM Upload)"]
+    SIM["Layer 4: Python SCADA Simulator<br/>(simulator/scada_sim.py)"]
+    OPS["Authenticated Operator<br/>(Layer 8 Workflow &amp; Layer 9 DAM Upload)"]
 
-    subgraph AUTHOR_TIER ["Author Tier (:8080 · SCADA_RUN_MODE=author)"]
-        AUTH_JCR[("Sling Author + JCR Oak<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
-        AUTH_OSGI["OSGi Bundle<br/>ScadaIncidentModel + ScadaRunModeModel<br/>ScadaWorkflowAuditListener (SystemUser)<br/>POST /bin/scada/replicate"]
-        AUTH_HTL["HTL Views (Editable)<br/>incident.html + dashboard.html"]
+    subgraph AUTHOR_TIER ["Layer 6: Author Tier (:8080 · SCADA_RUN_MODE=author)"]
+        AUTH_JCR[("Layer 1 &amp; 9: Sling Author + JCR Oak &amp; DAM<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
+        AUTH_OSGI["Layers 2, 6 &amp; 8: OSGi Bundle<br/>ScadaIncidentModel + ScadaRunModeModel<br/>ScadaWorkflowAuditListener (SystemUser)<br/>POST /bin/scada/replicate"]
+        AUTH_HTL["Layer 3: HTL Templates (Editable)<br/>incident.html + dashboard.html"]
     end
 
-    subgraph PUBLISH_TIER ["Publish Tier (:8081 · SCADA_RUN_MODE=publish)"]
-        PUB_JCR[("Sling Publish (Read-Only)<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
-        PUB_HTL["HTL Views (Read-Only) +<br/>Jackson Exporter (.model.json / .1.json)"]
+    subgraph PUBLISH_TIER ["Layer 6: Publish Tier (:8081 · SCADA_RUN_MODE=publish)"]
+        PUB_JCR[("Layer 1 &amp; 9: Sling Publish (Read-Only)<br/>/content/scada/incidents/*<br/>&lt;incident&gt;/workflowHistory/*<br/>/content/dam/scada/&lt;assetId&gt;/*")]
+        PUB_HTL["Layer 3 &amp; 4: HTL Views (Read-Only) +<br/>Headless JSON (.model.json / .1.json)"]
     end
 
-    subgraph DISPATCHER_TIER ["Apache Dispatcher Tier (:8088 · httpd:2.4)"]
+    subgraph DISPATCHER_TIER ["Layer 7: Apache Dispatcher Tier (:8088 · httpd:2.4)"]
         FILTER["Deny-First Security Filters<br/>403: /system/console, /crx, .infinity.json, POSTs<br/>Allow: /content/scada/*.html|.model.json &amp; /content/dam/scada/*"]
         CACHE["mod_cache / mod_cache_disk<br/>X-Cache (HIT/MISS) &amp; Age Headers<br/>POST /dispatcher/invalidate.cache"]
     end
 
-    PUBLIC["Public Consumers &amp; Layer 5 EDS Page<br/>(eds-status-page/ Vanilla JS/CSS)"]
-    CI["Layer 6: GitHub Actions CI<br/>.github/workflows/ci.yml"]
+    PUBLIC["Public Consumers &amp; Layer 5: EDS Status Page<br/>(eds-status-page/ Vanilla JS/CSS)"]
+    CI["Layer 10: AEM Reference Module &amp; GitHub Actions CI/CD<br/>aem-reference/ + .github/workflows/ci.yml"]
 
     SIM -->|"HTTP POST (SlingPostServlet)"| AUTH_JCR
     OPS -->|"OPEN -&gt; DISPATCHED -&gt; RESOLVED + DAM Upload"| AUTH_HTL
@@ -40,49 +40,51 @@ flowchart LR
     PUBLIC -->|"GET /content/scada/* &amp; /content/dam/scada/*"| FILTER
     FILTER --> CACHE
     CACHE -->|"Cache MISS Proxy"| PUB_HTL
-    CI -.->|"Builds &amp; tests OSGi (21) + Simulator (5)"| AUTH_OSGI
+    CI -.->|"Reference XMLs + OSGi (21) &amp; Simulator (5) Tests"| AUTH_OSGI
 ```
 
 ## AEM Competency Coverage
 
 | AEM Competency | Implementation in This Project | Key Paths / Components | Verification Status |
 | :--- | :--- | :--- | :--- |
-| **Author / Publish Architecture & Replication** | Run-mode-aware Sling Author (`:8080`, editable) & Sling Publish (`:8081`, read-only) with custom OSGi push replication (`POST /bin/scada/replicate`) syncing incidents + `workflowHistory/*`. | [`docker-compose.yml`](docker-compose.yml), [`ScadaRunModeModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaRunModeModel.java), [`ScadaReplicationServlet.java`](scada-osgi-bundle/src/main/java/com/scada/servlets/ScadaReplicationServlet.java) | Verified live + JUnit 5 (7 servlet + 3 run-mode tests) |
-| **Apache Dispatcher (Security, Caching & Flush)** | Apache `httpd:2.4` (`:8088`) enforcing deny-first filters (403 on `/system/*`, `/crx/*`, `/bin/*`, `.infinity.json`, and write methods), `mod_cache_disk` (`X-Cache`, `Age`), and CGI cache invalidation (`CQ-Action: Activate`). | [`dispatcher/dispatcher.conf`](dispatcher/dispatcher.conf), [`dispatcher/invalidate-cache.sh`](dispatcher/invalidate-cache.sh), [`dispatcher/Dockerfile`](dispatcher/Dockerfile) | Verified live (`403` filter suite + `MISS -> HIT` + invalidation) |
-| **Workflows & Event-Driven Audit Trail** | Multi-step incident lifecycle (`OPEN -> DISPATCHED -> RESOLVED`) observed by OSGi `ResourceChangeListener` (`ScadaWorkflowAuditListener`) using a provisioned JCR `rep:SystemUser` + `ServiceUserMapper` to write `<incident>/workflowHistory/*` nodes. | [`ScadaWorkflowAuditListener.java`](scada-osgi-bundle/src/main/java/com/scada/listeners/ScadaWorkflowAuditListener.java), [`WorkflowAuditEntry.java`](scada-osgi-bundle/src/main/java/com/scada/models/WorkflowAuditEntry.java), [`scripts/bootstrap.sh`](scripts/bootstrap.sh) | Verified live (`OPEN -> DISPATCHED -> RESOLVED` replicated to Publish/Dispatcher) + JUnit 5 (4 listener tests) |
-| **AEM Assets / DAM** | Asset-scoped DAM folder hierarchy (`/content/dam/scada/<assetId>/`) storing uploaded inspection images/PDFs as JCR `nt:file` + `jcr:content` (`nt:resource` with `jcr:mimeType`), exposed via `ScadaIncidentModel.getDamAssets()`, HTL gallery, and cached Dispatcher delivery. | [`DamAssetItem.java`](scada-osgi-bundle/src/main/java/com/scada/models/DamAssetItem.java), [`ScadaIncidentModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaIncidentModel.java), [`sling-htl/incident.html`](sling-htl/incident.html) | Verified live (`nt:file` JCR check, Author & Dispatcher page/binary visibility) + JUnit 5 |
-| **AEM Reference XMLs (Authoring, Templates & Core Components)** | Valid AEM / AEMaaCS FileVault JCR XML definitions for Touch UI CoralUI 3 `_cq_dialog`, Editable Template (`structure`, `initial`, `policies`), Content Policies, and a Core Components Teaser v2 proxy (`sling:resourceSuperType`). | [`aem-reference/README.md`](aem-reference/README.md), [`aem-reference/apps/scada/`](aem-reference/apps/scada/), [`aem-reference/conf/scada/`](aem-reference/conf/scada/) | Validated FileVault XML structure mapped 1:1 to `ScadaIncidentModel` properties |
-| **Sling / JCR, HTL, Headless JSON, EDS & CI/CD** | Apache Jackrabbit Oak JCR persistence, HTL (`incident.html` / `dashboard.html`), Sling Models Jackson Exporter (`.model.json`), zero-framework EDS status page (`eds-status-page/`), and GitHub Actions CI (`ci.yml`). | [`sling-htl/`](sling-htl/), [`eds-status-page/`](eds-status-page/), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Verified live + 21 Maven JUnit 5 + 5 pytest tests |
+| **Author / Publish Architecture & Replication (Layer 6)** | Run-mode-aware Sling Author (`:8080`, editable) & Sling Publish (`:8081`, read-only) with custom OSGi push replication (`POST /bin/scada/replicate`) syncing incidents + `workflowHistory/*`. | [`docker-compose.yml`](docker-compose.yml), [`ScadaRunModeModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaRunModeModel.java), [`ScadaReplicationServlet.java`](scada-osgi-bundle/src/main/java/com/scada/servlets/ScadaReplicationServlet.java) | Verified live + JUnit 5 (7 servlet + 3 run-mode tests) |
+| **Apache Dispatcher — Security, Caching & Flush (Layer 7)** | Apache `httpd:2.4` (`:8088`) enforcing deny-first filters (403 on `/system/*`, `/crx/*`, `/bin/*`, `.infinity.json`, and write methods), `mod_cache_disk` (`X-Cache`, `Age`), and CGI cache invalidation (`CQ-Action: Activate`). | [`dispatcher/dispatcher.conf`](dispatcher/dispatcher.conf), [`dispatcher/invalidate-cache.sh`](dispatcher/invalidate-cache.sh), [`dispatcher/Dockerfile`](dispatcher/Dockerfile) | Verified live (`403` filter suite + `MISS -> HIT` + invalidation) |
+| **Workflows & Event-Driven Audit Trail (Layer 8)** | Multi-step incident lifecycle (`OPEN -> DISPATCHED -> RESOLVED`) observed by OSGi `ResourceChangeListener` (`ScadaWorkflowAuditListener`) using a provisioned JCR `rep:SystemUser` + `ServiceUserMapper` to write `<incident>/workflowHistory/*` nodes. | [`ScadaWorkflowAuditListener.java`](scada-osgi-bundle/src/main/java/com/scada/listeners/ScadaWorkflowAuditListener.java), [`WorkflowAuditEntry.java`](scada-osgi-bundle/src/main/java/com/scada/models/WorkflowAuditEntry.java), [`scripts/bootstrap.sh`](scripts/bootstrap.sh) | Verified live (`OPEN -> DISPATCHED -> RESOLVED` replicated to Publish/Dispatcher) + JUnit 5 (4 listener tests) |
+| **AEM Assets / DAM (Layer 9)** | Asset-scoped DAM folder hierarchy (`/content/dam/scada/<assetId>/`) storing uploaded inspection images/PDFs as JCR `nt:file` + `jcr:content` (`nt:resource` with `jcr:mimeType`), exposed via `ScadaIncidentModel.getDamAssets()`, HTL gallery, and cached Dispatcher delivery. | [`DamAssetItem.java`](scada-osgi-bundle/src/main/java/com/scada/models/DamAssetItem.java), [`ScadaIncidentModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaIncidentModel.java), [`sling-htl/incident.html`](sling-htl/incident.html) | Verified live (`nt:file` JCR check, Author & Dispatcher page/binary visibility) + JUnit 5 |
+| **AEM Reference Module & CI/CD (Layer 10)** | Valid AEM / AEMaaCS FileVault JCR XML definitions for Touch UI CoralUI 3 `_cq_dialog`, Editable Template (`structure`, `initial`, `policies`), Content Policies, and a Core Components Teaser v2 proxy (`sling:resourceSuperType`), paired with GitHub Actions CI (`ci.yml`). | [`aem-reference/README.md`](aem-reference/README.md), [`aem-reference/apps/scada/`](aem-reference/apps/scada/), [`aem-reference/conf/scada/`](aem-reference/conf/scada/), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Validated FileVault XML structure mapped 1:1 to `ScadaIncidentModel` + 21 Maven JUnit 5 & 5 pytest tests |
+| **Sling / JCR, OSGi, HTL, Headless JSON & EDS (Layers 1–5)** | Apache Jackrabbit Oak JCR persistence, Apache Felix OSGi + Sling Models, HTL (`incident.html` / `dashboard.html`), Sling Models Jackson Exporter (`.model.json`), and zero-framework EDS status page (`eds-status-page/`). | [`scada-osgi-bundle/`](scada-osgi-bundle/), [`sling-htl/`](sling-htl/), [`simulator/`](simulator/), [`eds-status-page/`](eds-status-page/) | Verified live + 21 Maven JUnit 5 + 5 pytest tests |
 
-## AEM Technology Stack Mapping (All 6 Layers)
+## 10-Layer Multi-Tier AEM / Apache Sling Technology Stack Mapping
 
-| AEM Layer | Project Component | Path | AEM / Open-Source Technology | Role in Portal |
+| Layer | Project Component | Path | AEM / Open-Source Technology | Role in Portal |
 | :--- | :--- | :--- | :--- | :--- |
-| **Layer 1: Content Repository** | **JCR Node Tree** | `/content/scada/incidents/*` | **JCR (Apache Jackrabbit Oak)** | Persists the incidents folder (`sling:OrderedFolder`) and each SCADA incident as an `nt:unstructured` node (`assetId`, `severity`, `alertMessage`, `aiSop`). |
-| **Layer 2: Web Framework & Templates** | **HTL Incident & Dashboard Views** | [`sling-htl/incident.html`](sling-htl/incident.html), [`sling-htl/dashboard.html`](sling-htl/dashboard.html) | **Apache Sling** + **HTL (Sightly)** | Maps `sling:resourceType` to server-side HTL templates: `incident.html` binds `ScadaIncidentModel` via `data-sly-use`, and `dashboard.html` lists child incidents (`data-sly-list`) with live severity filtering. |
-| **Layer 3: Backend Logic & OSGi** | **OSGi Bundle & Sling Model** | [`scada-osgi-bundle/`](scada-osgi-bundle/) | **Apache Felix (OSGi)** + **Sling Models** | Packages `ScadaIncidentModel` as an OSGi bundle (`bnd-maven-plugin`), adapts JCR `Resource` nodes, computes `priorityLevel` and `escalated`, and verifies logic with JUnit 5 tests. |
-| **Layer 4: Headless API & Ingestion** | **Jackson Exporter & SCADA Simulator** | [`ScadaIncidentModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaIncidentModel.java), [`simulator/scada_sim.py`](simulator/scada_sim.py) | **Sling Models Jackson Exporter** (`@Exporter`) + **Python (`requests`)** | Exposes enriched model JSON at `<incident>.model.json` and folder telemetry at `/content/scada/incidents.1.json`; simulates `PUMP-02`, `TURB-01`, and `VALVE-07` alerts with 3-step AI SOPs. |
-| **Layer 5: Modern Edge Frontend** | **EDS Plant Status Page** | [`eds-status-page/`](eds-status-page/) | **Adobe Edge Delivery Services (EDS)** (Zero-Framework Vanilla JS/CSS) | Semantic `index.html` + `scripts/aem-eds.js` runtime + self-contained `blocks/scada-status/` block fetching `/content/scada/incidents.1.json` with automatic offline/GitHub Pages snapshot fallback. |
-| **Layer 6: Cloud Manager-style CI/CD** | **Automated Build & Test Pipeline** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | **GitHub Actions** (Java 21 Maven + Python 3.11 pytest) | Runs `mvn -B clean package` (verifying JUnit 5 tests and the OSGi JAR artifact) and `pytest -v` on every push and pull request to `main`. |
+| **Layer 1: Sling + JCR** | **JCR Node Tree & Sling POST Servlet** | `/content/scada/incidents/*`, [`scripts/bootstrap.sh`](scripts/bootstrap.sh) | **Apache Sling** + **JCR (Apache Jackrabbit Oak)** | Persists the incidents folder (`sling:OrderedFolder`) and each SCADA incident as an `nt:unstructured` node (`assetId`, `severity`, `alertMessage`, `aiSop`, `status`) with resource-first REST routing and direct POST mutations. |
+| **Layer 2: OSGi + Sling Models** | **OSGi Bundle & Sling Models** | [`scada-osgi-bundle/`](scada-osgi-bundle/) | **Apache Felix (OSGi)** + **Sling Models** (`bnd-maven-plugin`) | Packages `ScadaIncidentModel` and `ScadaRunModeModel` as an OSGi bundle, adapts JCR `Resource` nodes, computes `priorityLevel`, `escalated`, `damAssets`, and `workflowHistory`, and detects Author vs. Publish run mode. |
+| **Layer 3: HTL Templates** | **HTL Incident & Dashboard Views** | [`sling-htl/incident.html`](sling-htl/incident.html), [`sling-htl/dashboard.html`](sling-htl/dashboard.html) | **HTL (Sightly)** Server-Side Templates | Maps `sling:resourceType` to XSS-safe server-side HTML views: `incident.html` binds `ScadaIncidentModel` & `ScadaRunModeModel` via `data-sly-use`, and `dashboard.html` lists child incidents (`data-sly-list`) with live severity filtering. |
+| **Layer 4: Headless JSON** | **Jackson Exporter & SCADA Simulator** | [`ScadaIncidentModel.java`](scada-osgi-bundle/src/main/java/com/scada/models/ScadaIncidentModel.java), [`simulator/scada_sim.py`](simulator/scada_sim.py) | **Sling Models Jackson Exporter** (`@Exporter`) + **Python (`requests`)** | Exposes enriched model JSON at `<incident>.model.json` and folder telemetry at `/content/scada/incidents.1.json`; simulates `PUMP-02`, `TURB-01`, and `VALVE-07` alerts with 3-step AI SOPs. |
+| **Layer 5: EDS Status Page** | **EDS Plant Status Page** | [`eds-status-page/`](eds-status-page/) | **Adobe Edge Delivery Services (EDS)** (Zero-Framework Vanilla JS/CSS) | Semantic `index.html` + `scripts/aem-eds.js` runtime + self-contained `blocks/scada-status/` block fetching `/content/scada/incidents.1.json` with automatic offline/GitHub Pages snapshot fallback. |
+| **Layer 6: Author/Publish + Replication** | **Multi-Tier Run Modes & Replication Servlet** | [`docker-compose.yml`](docker-compose.yml), [`ScadaReplicationServlet.java`](scada-osgi-bundle/src/main/java/com/scada/servlets/ScadaReplicationServlet.java), [`scripts/replicate.py`](scripts/replicate.py) | **Sling Author (`:8080`) / Publish (`:8081`)** + **OSGi Servlet (`POST /bin/scada/replicate`)** | Separates authenticated authoring (`SCADA_RUN_MODE=author`) from read-only public delivery (`SCADA_RUN_MODE=publish`) and pushes updated incidents + `workflowHistory/*` subtrees with Dispatcher flush triggers. |
+| **Layer 7: Apache Dispatcher** | **Reverse Proxy, Security Filter & Disk Cache** | [`dispatcher/dispatcher.conf`](dispatcher/dispatcher.conf), [`dispatcher/invalidate-cache.sh`](dispatcher/invalidate-cache.sh), [`dispatcher/Dockerfile`](dispatcher/Dockerfile) | **Apache HTTP Server (`httpd:2.4` on `:8088`)** + **`mod_cache_disk`** | Enforces deny-first security filters (blocking `/system/console`, `/crx`, `.infinity.json`, and write methods), caches allowed `.html`, `.model.json`, `.1.json`, and DAM assets with `X-Cache`/`Age`, and handles `POST /dispatcher/invalidate.cache`. |
+| **Layer 8: Workflows + Audit Listener** | **Lifecycle Transitions & Audit Trail** | [`ScadaWorkflowAuditListener.java`](scada-osgi-bundle/src/main/java/com/scada/listeners/ScadaWorkflowAuditListener.java), [`WorkflowAuditEntry.java`](scada-osgi-bundle/src/main/java/com/scada/models/WorkflowAuditEntry.java) | **Oak `ResourceChangeListener`** + **JCR `rep:SystemUser` / `ServiceUserMapper`** | Observes incident status transitions (`OPEN -> DISPATCHED -> RESOLVED`) and automatically writes immutable, timestamped audit nodes under `<incident>/workflowHistory/*`. |
+| **Layer 9: DAM (`/content/dam/scada`)** | **Asset-Scoped Media Repository & Gallery** | `/content/dam/scada/<assetId>/*`, [`DamAssetItem.java`](scada-osgi-bundle/src/main/java/com/scada/models/DamAssetItem.java) | **AEM Assets / JCR `nt:file` + `nt:resource` (`jcr:mimeType`)** | Stores field inspection images and PDFs per asset ID in `/content/dam/scada/<assetId>/`, surfaces them via `ScadaIncidentModel.getDamAssets()` and the HTL gallery, and serves cached binaries through Dispatcher. |
+| **Layer 10: AEM Reference Module + GitHub Actions CI/CD** | **FileVault Authoring Contracts & Automated Pipeline** | [`aem-reference/`](aem-reference/), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | **AEM / AEMaaCS FileVault JCR XMLs** + **GitHub Actions** (Java 21 Maven + Python 3.11 pytest) | Documents Touch UI CoralUI 3 `_cq_dialog`, Editable Templates, Content Policies, and a Core Components Teaser v2 proxy (`sling:resourceSuperType`), while CI runs `mvn -B clean package` (21 JUnit 5 tests) and `pytest -v` (5 tests) on every push/PR. |
 
-## AEM / Apache Sling vs. Enterprise Stack Analogy Table
+## 10-Layer AEM / Apache Sling vs. Enterprise Stack Analogy Table
 
-For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosystems—or anyone looking for a plain-English mental model—this table maps every layer of the AEM / Apache Sling SCADA portal to its enterprise equivalents and a soccer match analogy:
+For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosystems—or anyone looking for a plain-English mental model—this table maps all **10 layers** of the multi-tier AEM / Apache Sling SCADA portal to their enterprise equivalents and a soccer match analogy:
 
-| Layer / Capability | AEM / Apache Sling (This Project) | Core Responsibility | .NET / Azure Equivalent | Spring Boot / Modern Web Equivalent | Layman Analogy (Soccer Match) |
+| Layer | AEM / Apache Sling (This Project) | Core Responsibility | .NET / Azure Equivalent | Spring Boot / Modern Web Equivalent | Layman Analogy (Soccer Match) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Layer 1** | **Apache Sling + JCR (Oak)** | Resource-first REST & hierarchical content store | ASP.NET Core + Azure Cosmos DB | Spring Web + MongoDB (Document Store) | **Official Match Sheet** — authoritative record of lineups, scores, and match events |
-| **Layer 2** | **Java OSGi Bundle + Sling Models** | Modular runtime services & ViewModels | .NET DI Services + ViewModels | Spring Beans (`@Service`) + ViewModels / DTOs | **Referee & VAR Booth** — applies the rules, reviews incidents, and calculates official calls |
-| **Layer 3** | **HTL (Sightly) Templates** | Secure server-side HTML rendering | ASP.NET Core Razor Pages | Thymeleaf Templates | **Stadium Scoreboard** — displays formatted live match details directly for the in-stadium crowd |
-| **Layer 4** | **Sling Model Exporter (`.model.json`)** | Built-in headless JSON API | ASP.NET Core Web API (`[ApiController]`) | Spring `@RestController` + Jackson | **Live Broadcast Stats Feed** — structured live data stream delivered to broadcasters and apps |
-| **Layer 5** | **EDS-style Vanilla JS Status Page** | Zero-framework edge-ready frontend | Azure Static Web App | React SPA (CDN / Edge-hosted) | **Lightweight Fan Ticker** — fast, bare-bones live score ticker for fans checking in anywhere |
-| **Layer 6** | **GitHub Actions CI/CD + Maven/pytest** | Automated build & test pipeline | Azure DevOps Pipelines | GitHub Actions + Maven / pytest | **Pre-Match Training Drills** — routine checks and scrimmages verifying the team before kickoff |
-| **Interactive Dispatch** | **Sling POST Servlet** | Direct resource mutation without custom controller boilerplate | Custom `[HttpPost]` Controller + EF Core | Custom `@PostMapping` Controller + Spring Data JPA | **Substitutions** — direct touchline updates that immediately change the official match sheet |
-| **Author / Publish Split & Replication** | **Sling Author (`:8080`) + `POST /bin/scada/replicate` -> Sling Publish (`:8081`)** | Decoupled authenticated authoring vs. read-only public runtime with push replication | Staging/Admin CMS + Publishing Pipeline -> Read-Only Web App | Admin Service + Event/Sync Worker -> Public Read Replica | **Locker Room vs. Pitch** — coaches and staff prepare tactics and updates privately in the locker room before taking the official lineup onto the pitch for spectators |
-| **Apache Dispatcher (`httpd:2.4`)** | **Reverse Proxy + Deny-First Filters + `mod_cache_disk` (`:8088`)** | Edge security filtering (`/system/console`, `/crx`, `.infinity.json`, writes blocked) + disk caching & invalidation | Azure Front Door / WAF + Output Cache | Nginx / Varnish Reverse Proxy + WAF + Cache Purge | **Stadium Security & Turnstiles** — gatekeepers block restricted back-of-house tunnels while turnstiles move ticketed crowds through fast |
-| **Workflows & Audit Trail** | **`OPEN -> DISPATCHED -> RESOLVED` + `ScadaWorkflowAuditListener` (`workflowHistory/*`)** | Event-driven lifecycle tracking using a JCR `rep:SystemUser` to persist immutable timestamped audit nodes | Azure Durable Functions / Event Grid Audit Log | Spring State Machine / ApplicationEventListener Audit Table | **Match Official Audit Log** — the fourth official records every kickoff, substitution, card, and final whistle with exact timestamps in the official book |
-| **AEM Assets / DAM** | **`/content/dam/scada/<assetId>/` (`nt:file` + `DamAssetItem`)** | Binary inspection photos & PDFs stored in JCR (`nt:file` / `nt:resource`) and rendered on incident pages | Azure Blob Storage + Media Library | S3 / MinIO Object Store + Asset Metadata Service | **Team Media & Tape Room** — organized archive of match footage, tactical photos, and scouting reports linked directly to each game |
-| **AEM Reference XMLs** | **Touch UI `_cq_dialog`, Editable Templates, Content Policies & Core Teaser v2 Proxy (`aem-reference/`)** | Standardized FileVault JCR XML authoring contracts, locked template structure, and component inheritance | Sitecore Templates / Optimizely Content Types | CMS Schema / Page Builder Blueprints | **Tactical Playbook & Pitch Markings** — standardized diagrams and fixed field boundaries that let coaches swap plays cleanly without redrawing the stadium |
+| **Layer 1: Sling + JCR** | **Apache Sling + JCR (Jackrabbit Oak) & Sling POST Servlet** | Resource-first REST routing, direct resource mutations without controller boilerplate, and hierarchical content store (`/content/scada/incidents/*`) | ASP.NET Core + `[HttpPost]` EF Core + Azure Cosmos DB | Spring Web + `@PostMapping` Spring Data + MongoDB (Document Store) | **Official Match Sheet** — authoritative record of lineups, scores, and live touchline substitutions |
+| **Layer 2: OSGi + Sling Models** | **Java OSGi Bundle (Apache Felix) + Sling Models** | Modular runtime services & resource-to-ViewModel adaptation (`ScadaIncidentModel`, `ScadaRunModeModel`) | .NET DI Services + ViewModels | Spring Beans (`@Service`) + ViewModels / DTOs | **Referee & VAR Booth** — applies the rules, reviews incidents, and calculates official calls |
+| **Layer 3: HTL Templates** | **HTL (Sightly) Templates (`incident.html`, `dashboard.html`)** | Context-aware, XSS-safe server-side HTML rendering | ASP.NET Core Razor Pages | Thymeleaf Templates | **Stadium Scoreboard** — displays formatted live match details directly for the in-stadium crowd |
+| **Layer 4: Headless JSON** | **Sling Model Jackson Exporter (`.model.json` / `.1.json`) + SCADA Simulator** | Built-in headless JSON API exposing enriched incident data and telemetry feeds | ASP.NET Core Web API (`[ApiController]`) | Spring `@RestController` + Jackson | **Live Broadcast Stats Feed** — structured live data stream delivered to broadcasters and apps |
+| **Layer 5: EDS Status Page** | **EDS-Style Vanilla JS Status Page (`eds-status-page/`)** | Zero-framework, edge-ready frontend consuming `/content/scada/incidents.1.json` with offline fallback | Azure Static Web App | React / Vanilla SPA (CDN / Edge-hosted) | **Lightweight Fan Ticker** — fast, bare-bones live score ticker for fans checking in anywhere |
+| **Layer 6: Author/Publish + Replication** | **Sling Author (`:8080`) + `POST /bin/scada/replicate` -> Sling Publish (`:8081`)** | Decoupled authenticated authoring vs. read-only public runtime (`SCADA_RUN_MODE`) with push replication | Staging/Admin CMS + Publishing Pipeline -> Read-Only Web App | Admin Service + Event/Sync Worker -> Public Read Replica | **Locker Room vs. Pitch** — coaches prepare tactics privately in the locker room before taking the official lineup onto the pitch for spectators |
+| **Layer 7: Apache Dispatcher** | **Apache Dispatcher (`httpd:2.4` on `:8088`)** | Reverse proxy with deny-first security filters (`/system/console`, `/crx`, `.infinity.json`, writes blocked), `mod_cache_disk` (`X-Cache`/`Age`), & cache invalidation | Azure Front Door / WAF + Output Cache | Nginx / Varnish Reverse Proxy + WAF + Cache Purge | **Stadium Security & Turnstiles** — gatekeepers block restricted back-of-house tunnels while turnstiles move ticketed crowds through fast |
+| **Layer 8: Workflows + Audit Listener** | **`OPEN -> DISPATCHED -> RESOLVED` + `ScadaWorkflowAuditListener` (`workflowHistory/*`)** | Event-driven lifecycle tracking via Oak `ResourceChangeListener` & JCR `rep:SystemUser` persisting immutable timestamped audit nodes | Azure Durable Functions / Event Grid Audit Log | Spring State Machine / `ApplicationEventListener` Audit Table | **Match Official Audit Log** — the fourth official records every kickoff, substitution, card, and final whistle with exact timestamps in the official book |
+| **Layer 9: DAM (`/content/dam/scada`)** | **AEM Assets / DAM (`/content/dam/scada/<assetId>/`, `nt:file` + `DamAssetItem`)** | Binary inspection photos & PDFs stored in JCR (`nt:file` / `nt:resource`) and rendered on incident pages & cached via Dispatcher | Azure Blob Storage + Media Library | S3 / MinIO Object Store + Asset Metadata Service | **Team Media & Tape Room** — organized archive of match footage, tactical photos, and scouting reports linked directly to each game |
+| **Layer 10: AEM Reference Module + GitHub Actions CI/CD** | **Touch UI `_cq_dialog`, Editable Templates, Content Policies & Core Teaser v2 Proxy (`aem-reference/`) + GitHub Actions (`.github/workflows/ci.yml`)** | Standardized FileVault JCR XML authoring contracts, locked template structure, component inheritance, & automated Maven/pytest build-and-test pipeline | Sitecore/Optimizely Content Types + Azure DevOps Pipelines | CMS Schema / Page Builder Blueprints + GitHub Actions (Maven / pytest) | **Tactical Playbook & Pre-Match Drills** — standardized pitch markings and play blueprints verified in routine pre-match scrimmages before kickoff |
 
 ## Repository Structure
 
@@ -90,8 +92,8 @@ For engineers coming from **.NET / Azure** or **Spring Boot / Modern Web** ecosy
 aem-scada-project/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                       # Layer 6: GitHub Actions CI/CD (OSGi Maven + Python pytest)
-├── aem-reference/                       # Valid AEM / AEMaaCS FileVault JCR XML reference definitions
+│       └── ci.yml                       # Layer 10: GitHub Actions CI/CD (OSGi Maven + Python pytest)
+├── aem-reference/                       # Layer 10: Valid AEM / AEMaaCS FileVault JCR XML reference definitions
 │   ├── README.md                        # Mapping of Touch UI dialogs, Editable Templates & Core Proxy
 │   ├── apps/scada/components/
 │   │   ├── incident/                    # Component definition & CoralUI 3 _cq_dialog/.content.xml
@@ -99,7 +101,7 @@ aem-scada-project/
 │   └── conf/scada/settings/wcm/
 │       ├── policies/.content.xml        # AEM Content Policies (allowed components & DAM root)
 │       └── templates/scada-incident-page/  # Editable Template (structure, initial, policies)
-├── dispatcher/                          # Apache Dispatcher tier (httpd:2.4 on :8088)
+├── dispatcher/                          # Layer 7: Apache Dispatcher tier (httpd:2.4 on :8088)
 │   ├── Dockerfile                       # httpd:2.4 image with mod_cache_disk & CGI invalidation
 │   ├── dispatcher.conf                  # Deny-first security filters, mod_cache_disk, reverse proxy
 │   ├── invalidate-cache.sh              # POST /dispatcher/invalidate.cache flush hook
@@ -119,36 +121,36 @@ aem-scada-project/
 │       └── scada-status/
 │           ├── scada-status.js          # Vanilla JS block (Plant Status banner + filterable list)
 │           └── scada-status.css         # Scoped block stylesheet
-├── scada-osgi-bundle/                   # Layers 3–4: Maven Java 17 OSGi bundle, Sling Models, Listener, Servlet & JUnit 5 tests
+├── scada-osgi-bundle/                   # Layers 2, 4, 6, 8 & 9: Maven Java 17 OSGi bundle, Sling Models, Audit Listener, DAM DTO, Replication Servlet & JUnit 5 tests
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/scada/
-│       │   ├── listeners/ScadaWorkflowAuditListener.java   # Oak ResourceChangeListener writing workflowHistory/*
-│       │   ├── models/DamAssetItem.java                    # DAM nt:file DTO (/content/dam/scada/<assetId>/)
-│       │   ├── models/ScadaIncidentModel.java              # Sling Model + Jackson Exporter (.model.json)
-│       │   ├── models/ScadaRunModeModel.java               # Run-mode detection (author vs. publish)
-│       │   ├── models/WorkflowAuditEntry.java              # Workflow audit trail DTO
-│       │   └── servlets/ScadaReplicationServlet.java       # POST /bin/scada/replicate (incident + workflowHistory)
+│       │   ├── listeners/ScadaWorkflowAuditListener.java   # Layer 8: Oak ResourceChangeListener writing workflowHistory/*
+│       │   ├── models/DamAssetItem.java                    # Layer 9: DAM nt:file DTO (/content/dam/scada/<assetId>/)
+│       │   ├── models/ScadaIncidentModel.java              # Layers 2 & 4: Sling Model + Jackson Exporter (.model.json)
+│       │   ├── models/ScadaRunModeModel.java               # Layers 2 & 6: Run-mode detection (author vs. publish)
+│       │   ├── models/WorkflowAuditEntry.java              # Layer 8: Workflow audit trail DTO
+│       │   └── servlets/ScadaReplicationServlet.java       # Layer 6: POST /bin/scada/replicate (incident + workflowHistory)
 │       └── test/java/com/scada/
 │           ├── listeners/ScadaWorkflowAuditListenerTest.java
 │           ├── models/ScadaIncidentModelTest.java
 │           ├── models/ScadaRunModeModelTest.java
 │           └── servlets/ScadaReplicationServletTest.java
 ├── scripts/
-│   ├── bootstrap.sh                     # Provisions HTL templates, content tree & OSGi bundle on Author & Publish
-│   └── replicate.py                     # Lightweight CLI helper calling POST /bin/scada/replicate
+│   ├── bootstrap.sh                     # Layers 1, 6 & 8: Provisions JCR tree, SystemUser, HTL templates & OSGi bundle on Author & Publish
+│   └── replicate.py                     # Layer 6: Lightweight CLI helper calling POST /bin/scada/replicate
 ├── simulator/                           # Layer 4: Python SCADA alert generator & pytest unit tests
 │   ├── scada_sim.py                     # Supports --replicate to auto-push to Publish + flush Dispatcher
 │   └── test_scada_sim.py
-├── sling-htl/                           # Layer 2: HTL (Sightly) component templates
+├── sling-htl/                           # Layer 3: HTL (Sightly) component templates
 │   ├── incident.html                    # Single incident card (run-mode aware: Author dispatch vs Publish read-only)
 │   └── dashboard.html                   # Multi-incident dashboard with severity filtering
-├── docker-compose.yml                   # Multi-tier Author (:8080) + Publish (:8081) + Dispatcher (:8088) stack
+├── docker-compose.yml                   # Layers 6 & 7: Multi-tier Author (:8080) + Publish (:8081) + Dispatcher (:8088) stack
 ├── .gitignore
 └── README.md
 ```
 
-## Quick Start (Multi-Tier Author + Publish + Dispatcher)
+## Quick Start (10-Layer Multi-Tier Author + Publish + Dispatcher)
 
 ### Prerequisites
 
@@ -156,7 +158,7 @@ aem-scada-project/
 - **Java 17+** (or Java 21, as used in CI) and **Maven 3.8+** (to build the OSGi bundle)
 - **Python 3.10+** with `requests` and `pytest` (`pip install requests pytest`)
 
-### 1. Build the OSGi Bundle (Layers 3 & 4)
+### 1. Build the OSGi Bundle (Layers 2, 4, 6, 8 & 9)
 
 ```bash
 mvn -B -f scada-osgi-bundle/pom.xml clean package
@@ -164,7 +166,7 @@ mvn -B -f scada-osgi-bundle/pom.xml clean package
 
 This runs all 21 JUnit 5 tests (`ScadaIncidentModelTest`, `ScadaRunModeModelTest`, `ScadaReplicationServletTest`, `ScadaWorkflowAuditListenerTest`) and produces `scada-osgi-bundle/target/scada-osgi-bundle-1.0.0.jar`.
 
-### 2. Start the Multi-Tier Stack with Docker Compose
+### 2. Start the Multi-Tier Stack with Docker Compose (Layers 1, 3, 6 & 7)
 
 ```bash
 docker compose up -d --build
@@ -176,7 +178,7 @@ This starts all tiers automatically:
 - **`dispatcher`** (`http://localhost:8088`, `httpd:2.4`): Deny-first security filters, `mod_cache_disk` response caching (`X-Cache` / `Age`), and cache-invalidation hook (`POST /dispatcher/invalidate.cache`).
 - **`sling-bootstrap`**: One-shot init container that runs [`scripts/bootstrap.sh`](scripts/bootstrap.sh) once Author and Publish are healthy, uploading HTL templates, creating `/content/scada/incidents`, and installing `scada-osgi-bundle-1.0.0.jar` on both instances.
 
-### 3. Generate & Replicate a SCADA Incident
+### 3. Generate & Replicate a SCADA Incident (Layers 4, 6, 8 & 9)
 
 ```bash
 python3 simulator/scada_sim.py --replicate
@@ -205,7 +207,7 @@ python3 -m http.server 3000 --directory eds-status-page
 
 Open `http://localhost:3000` in your browser. The `blocks/scada-status/` EDS block attempts to fetch live incident data from `/content/scada/incidents.1.json` (served by Author `:8080` or cached via Dispatcher `:8088` with CORS enabled) and automatically falls back to `eds-status-page/data/incidents-snapshot.json` for offline or GitHub Pages viewing.
 
-### 5. Run Unit Tests & CI Checks Locally (Layer 6)
+### 5. Run Unit Tests & CI Checks Locally (Layer 10)
 
 The GitHub Actions workflow (`.github/workflows/ci.yml`) runs these two suites automatically on every push and pull request to `main`:
 
