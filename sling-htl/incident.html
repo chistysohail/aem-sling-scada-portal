@@ -6,23 +6,32 @@
   <title>SCADA Incident - ${properties.assetId}</title>
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); overflow: hidden; border: 1px solid #e2e8f0;">
-    <div style="background-color: #0f172a; color: #f8fafc; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px;">
-      <div>
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px;">SCADA Incident</div>
-        <h1 style="margin: 0; font-size: 20px; font-weight: 700; color: #ffffff;">${properties.assetId}</h1>
+  <div data-sly-use.incident="com.scada.models.ScadaIncidentModel">
+    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12); overflow: hidden; border: 1px solid #e2e8f0;">
+      <div data-sly-test="${incident.escalated}" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: center;">
+        ESCALATED — Immediate Action Required
       </div>
-      <span data-sly-test="${properties.severity == 'CRITICAL'}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${properties.severity}</span>
-      <span data-sly-test="${properties.severity != 'CRITICAL'}" style="display: inline-block; background-color: #475569; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${properties.severity}</span>
-    </div>
-    <div style="padding: 24px;">
-      <div style="margin-bottom: 20px;">
-        <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 6px;">Alert Message</div>
-        <div style="font-size: 16px; font-weight: 600; color: #0f172a; line-height: 1.5;">${properties.alertMessage}</div>
+      <div style="background-color: #0f172a; color: #f8fafc; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px;">
+        <div>
+          <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; margin-bottom: 4px;">SCADA Incident</div>
+          <h1 style="margin: 0; font-size: 20px; font-weight: 700; color: #ffffff;">${incident.assetId}</h1>
+        </div>
+        <span data-sly-test="${incident.escalated}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
+        <span data-sly-test="${!incident.escalated}" style="display: inline-block; background-color: #475569; color: #ffffff; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">${incident.severity}</span>
       </div>
-      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; border-radius: 6px; padding: 16px;">
-        <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 8px;">AI Recommended SOP</div>
-        <div style="font-size: 14px; color: #334155; line-height: 1.6;">${properties.aiSop}</div>
+      <div style="padding: 24px;">
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 6px;">Priority Level</div>
+          <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${incident.priorityLevel}</div>
+        </div>
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 6px;">Alert Message</div>
+          <div style="font-size: 16px; font-weight: 600; color: #0f172a; line-height: 1.5;">${incident.alertMessage}</div>
+        </div>
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; border-radius: 6px; padding: 16px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 8px;">AI Recommended SOP</div>
+          <div style="font-size: 14px; color: #334155; line-height: 1.6;">${incident.aiSop}</div>
+        </div>
       </div>
     </div>
   </div>
