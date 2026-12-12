@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/db/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/db/aem-scada-project
+plugins: langsmith-0.16.9, anyio-4.16.0
+collecting ... collected 5 items
+
+simulator/test_scada_sim.py::test_generate_mock_alert_structure PASSED   [ 20%]
+simulator/test_scada_sim.py::test_build_sling_payload PASSED             [ 40%]
+simulator/test_scada_sim.py::test_post_incident PASSED                   [ 60%]
+simulator/test_scada_sim.py::test_replicate_incident PASSED              [ 80%]
+simulator/test_scada_sim.py::test_post_incident_with_replication PASSED  [100%]
+
+============================== 5 passed in 0.03s ===============================

@@ -1,0 +1,81 @@
+services:
+  sling-author:
+    image: apache/sling:latest
+    container_name: sling-author
+    ports:
+      - "8080:8080"
+    environment:
+      SCADA_RUN_MODE: "author"
+      SCADA_PUBLISH_URL: "http://sling-publish:8080"
+      SCADA_PUBLISH_USER: "admin"
+      SCADA_PUBLISH_PASSWORD: "admin"
+      SCADA_DISPATCHER_INVALIDATE_URL: "http://dispatcher:80/dispatcher/invalidate.cache"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u admin:admin http://localhost:8080/system/console/bundles.json > /dev/null && curl -fsS -u admin:admin http://localhost:8080/content.json > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
+    networks:
+      - aem-scada-net
+
+  sling-publish:
+    image: apache/sling:latest
+    container_name: sling-publish
+    ports:
+      - "8081:8080"
+    environment:
+      SCADA_RUN_MODE: "publish"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u admin:admin http://localhost:8080/system/console/bundles.json > /dev/null && curl -fsS -u admin:admin http://localhost:8080/content.json > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
+    networks:
+      - aem-scada-net
+
+  dispatcher:
+    build:
+      context: ./dispatcher
+      dockerfile: Dockerfile
+    image: aem-scada-dispatcher:httpd-2.4
+    container_name: aem-dispatcher
+    ports:
+      - "8088:80"
+    depends_on:
+      sling-publish:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/80 && printf \"GET /healthz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - aem-scada-net
+
+  sling-bootstrap:
+    image: curlimages/curl:8.11.1
+    container_name: sling-bootstrap
+    restart: "no"
+    depends_on:
+      sling-author:
+        condition: service_healthy
+      sling-publish:
+        condition: service_healthy
+    environment:
+      AUTHOR_URL: "http://sling-author:8080"
+      PUBLISH_URL: "http://sling-publish:8080"
+      HTL_DIR: "/workspace/sling-htl"
+      BUNDLE_JAR: "/workspace/bundle/scada-osgi-bundle-1.0.0.jar"
+    volumes:
+      - ./scripts/bootstrap.sh:/workspace/bootstrap.sh:ro
+      - ./sling-htl:/workspace/sling-htl:ro
+      - ./scada-osgi-bundle/target:/workspace/bundle:ro
+    entrypoint: ["/bin/sh", "/workspace/bootstrap.sh"]
+    networks:
+      - aem-scada-net
+
+networks:
+  aem-scada-net:
+    driver: bridge

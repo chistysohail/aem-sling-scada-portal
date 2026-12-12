@@ -3,14 +3,17 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import random
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
 DEFAULT_BASE_URL = "http://localhost:8080/content/scada/incidents"
+DEFAULT_REPLICATE_URL = "http://localhost:8080/bin/scada/replicate"
 DEFAULT_AUTH = ("admin", "admin")
 
 SCADA_SCENARIOS: dict[str, dict[str, dict[str, Any]]] = {
@@ -106,12 +109,32 @@ def build_sling_payload(alert: dict[str, str]) -> dict[str, str]:
     }
 
 
+def replicate_incident(
+    incident_path: str,
+    replicate_url: str = DEFAULT_REPLICATE_URL,
+    auth: tuple[str, str] = DEFAULT_AUTH,
+    timeout: int = 10,
+) -> dict[str, Any]:
+    """Trigger Author-to-Publish replication and Dispatcher cache invalidation via POST /bin/scada/replicate."""
+    resp = requests.post(
+        replicate_url,
+        data={"path": incident_path},
+        auth=auth,
+        headers={"Accept": "application/json"},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
 def post_incident(
     alert: dict[str, str] | None = None,
     base_url: str = DEFAULT_BASE_URL,
     auth: tuple[str, str] = DEFAULT_AUTH,
     timestamp: int | None = None,
     timeout: int = 10,
+    replicate: bool = False,
+    replicate_url: str = DEFAULT_REPLICATE_URL,
 ) -> dict[str, Any]:
     """POST a mock SCADA incident to Apache Sling and verify its .json and .html endpoints."""
     alert_data = alert or generate_mock_alert()
@@ -130,7 +153,7 @@ def post_incident(
 
     html_resp = requests.get(html_url, auth=auth, timeout=timeout)
 
-    return {
+    result: dict[str, Any] = {
         "incident_url": incident_url,
         "post_status": post_resp.status_code,
         "json_url": json_url,
@@ -139,13 +162,49 @@ def post_incident(
         "html_status": html_resp.status_code,
     }
 
+    if replicate:
+        incident_path = urlparse(incident_url).path
+        result["replication"] = replicate_incident(
+            incident_path=incident_path,
+            replicate_url=replicate_url,
+            auth=auth,
+            timeout=timeout,
+        )
+
+    return result
+
 
 def main() -> None:
-    result = post_incident()
+    parser = argparse.ArgumentParser(description="Publish a mock SCADA incident to Apache Sling Author.")
+    parser.add_argument(
+        "--replicate",
+        action="store_true",
+        help="Replicate the newly created incident from Author (:8080) to Publish (:8081) and invalidate Dispatcher.",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=DEFAULT_BASE_URL,
+        help=f"Sling Author incidents folder URL (default: {DEFAULT_BASE_URL})",
+    )
+    parser.add_argument(
+        "--replicate-url",
+        default=DEFAULT_REPLICATE_URL,
+        help=f"Replication servlet endpoint URL (default: {DEFAULT_REPLICATE_URL})",
+    )
+    args = parser.parse_args()
+
+    result = post_incident(
+        base_url=args.base_url,
+        replicate=args.replicate,
+        replicate_url=args.replicate_url,
+    )
     print(f"Created Incident: {result['incident_url']} (HTTP {result['post_status']})")
     print(f"JSON URL: {result['json_url']}")
     print(json.dumps(result["json_data"], indent=2))
     print(f"HTML URL: {result['html_url']} (HTTP {result['html_status']})")
+    if "replication" in result:
+        print("Replication Result:")
+        print(json.dumps(result["replication"], indent=2))
 
 
 if __name__ == "__main__":

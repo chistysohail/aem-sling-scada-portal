@@ -73,3 +73,60 @@ def test_post_incident(mock_post, mock_get):
     assert call_kwargs["auth"] == ("admin", "admin")
     assert call_kwargs["data"]["jcr:primaryType"] == "nt:unstructured"
     assert call_kwargs["data"]["sling:resourceType"] == "scada/components/incident"
+
+
+@patch("scada_sim.requests.post")
+def test_replicate_incident(mock_post):
+    rep_resp = MagicMock(status_code=200)
+    rep_resp.json.return_value = {
+        "replicated": True,
+        "path": "/content/scada/incidents/inc-001",
+        "publishStatus": 200,
+        "cacheInvalidated": True,
+        "dispatcherStatus": 200,
+    }
+    mock_post.return_value = rep_resp
+
+    result = scada_sim.replicate_incident("/content/scada/incidents/inc-001")
+
+    assert result["replicated"] is True
+    assert result["cacheInvalidated"] is True
+    mock_post.assert_called_once()
+    call_args, call_kwargs = mock_post.call_args
+    assert call_args[0] == "http://localhost:8080/bin/scada/replicate"
+    assert call_kwargs["data"] == {"path": "/content/scada/incidents/inc-001"}
+    assert call_kwargs["auth"] == ("admin", "admin")
+
+
+@patch("scada_sim.requests.get")
+@patch("scada_sim.requests.post")
+def test_post_incident_with_replication(mock_post, mock_get):
+    post_resp = MagicMock(status_code=201)
+    rep_resp = MagicMock(status_code=200)
+    rep_resp.json.return_value = {
+        "replicated": True,
+        "path": "/content/scada/incidents/inc-1700000001",
+        "cacheInvalidated": True,
+    }
+    mock_post.side_effect = [post_resp, rep_resp]
+
+    json_resp = MagicMock(status_code=200)
+    json_resp.json.return_value = {"assetId": "PUMP-02", "severity": "CRITICAL"}
+    html_resp = MagicMock(status_code=200)
+    mock_get.side_effect = [json_resp, html_resp]
+
+    alert = {
+        "assetId": "PUMP-02",
+        "severity": "CRITICAL",
+        "alertMessage": "Severe Bearing Overheat (101.0 C)",
+        "aiSop": "1. Step one. 2. Step two. 3. Step three.",
+    }
+    result = scada_sim.post_incident(alert=alert, timestamp=1700000001, replicate=True)
+
+    assert result["replication"]["replicated"] is True
+    assert result["replication"]["cacheInvalidated"] is True
+    assert mock_post.call_count == 2
+    second_args, second_kwargs = mock_post.call_args_list[1]
+    assert second_args[0] == "http://localhost:8080/bin/scada/replicate"
+    assert second_kwargs["data"] == {"path": "/content/scada/incidents/inc-1700000001"}
+

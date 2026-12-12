@@ -6,7 +6,7 @@
   <title>SCADA Incident - ${properties.assetId}</title>
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <div data-sly-use.incident="com.scada.models.ScadaIncidentModel">
+  <div data-sly-use.incident="com.scada.models.ScadaIncidentModel" data-sly-use.runtime="com.scada.models.ScadaRunModeModel">
     <div style="max-width: 640px; margin: 0 auto 14px auto;">
       <a href="/content/scada/incidents.html" style="color: #334155; font-size: 13px; font-weight: 600; text-decoration: none;">&larr; Back to SCADA Incident Dashboard</a>
     </div>
@@ -50,7 +50,11 @@
           </div>
         </div>
 
-        <div data-sly-test="${!incident.dispatched}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px;">
+        <div data-sly-test="${!incident.dispatched && runtime.publishMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #64748b; border-radius: 6px; padding: 14px 16px; font-size: 13px; color: #475569;">
+          <strong>Public Read-Only View:</strong> Field crew dispatch is restricted to the authenticated Author instance and replicated here automatically.
+        </div>
+
+        <div data-sly-test="${!incident.dispatched && runtime.authorMode}" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px;">
           <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 10px;">Field Crew Dispatch</div>
           <form id="dispatch-form" data-resource-path="${resource.path}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
             <label for="crew-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;">Field Crew</label>
@@ -114,6 +118,20 @@
           if (!response.ok) {
             throw new Error('HTTP ' + response.status);
           }
+          var repParams = new URLSearchParams();
+          repParams.set('path', resourcePath);
+          return fetch('/bin/scada/replicate', {
+            method: 'POST',
+            body: repParams,
+            credentials: 'same-origin',
+            headers: {
+              'Accept': 'application/json'
+            }
+          }).catch(function () {
+            // Standalone Author without Publish tier: do not block reload
+            return null;
+          });
+        }).then(function () {
           window.location.reload();
         }).catch(function (error) {
           dispatchBtn.disabled = false;
