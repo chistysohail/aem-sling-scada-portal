@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Public-facing SCADA Plant Status page powered by Adobe Edge Delivery Services (EDS) vanilla JS block architecture and Apache Sling.">
+  <title>Plant Status | SCADA Operations (EDS)</title>
+  <link rel="stylesheet" href="./styles/styles.css">
+  <script type="module" src="./scripts/aem-eds.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="brand">
+        <span class="brand-kicker">AEM Layer 5 &middot; Edge Delivery Services</span>
+        <span class="brand-name">SCADA Operations Status</span>
+      </div>
+      <nav class="site-nav" aria-label="Status page links">
+        <a href="http://localhost:8080/content/scada/incidents.html" target="_blank" rel="noopener noreferrer">Sling Dashboard</a>
+        <a href="http://localhost:8080/content/scada/incidents.1.json" target="_blank" rel="noopener noreferrer">Sling JSON API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero-section">
+      <h1>Industrial Plant &amp; Asset Status</h1>
+      <p>
+        Lightweight, zero-framework composable status page following Adobe Edge Delivery Services (EDS)
+        block conventions. Fetches live SCADA incidents from Apache Sling with automatic offline snapshot fallback.
+      </p>
+    </div>
+
+    <div>
+      <div class="scada-status">
+        <div>
+          <div>endpoint</div>
+          <div>http://localhost:8080/content/scada/incidents.1.json</div>
+        </div>
+        <div>
+          <div>fallback</div>
+          <div>./data/incidents-snapshot.json</div>
+        </div>
+        <div>
+          <div>title</div>
+          <div>Plant Operations Status</div>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="noscript-banner">
+        JavaScript is required to decorate the live SCADA Status EDS block. View raw telemetry at
+        <code>http://localhost:8080/content/scada/incidents.1.json</code>.
+      </div>
+    </noscript>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>AI-Assisted SCADA Incident &amp; SOP Portal &middot; Zero-Framework Vanilla JS/CSS EDS Frontend</span>
+      <span>Data Source: Apache Sling JCR (<code>/content/scada/incidents.1.json</code>)</span>
+    </div>
+  </footer>
+</body>
+</html>

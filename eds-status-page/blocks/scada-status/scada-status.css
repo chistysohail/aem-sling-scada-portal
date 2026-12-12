@@ -1,0 +1,374 @@
+/* EDS Block: scada-status (self-contained, scoped to .scada-status) */
+
+.scada-status {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.scada-status .scada-loading {
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-md, 10px);
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Plant Status Banner */
+.scada-status .scada-status-banner {
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-left: 6px solid var(--status-ok, #15803d);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.scada-status .scada-status-banner.status-critical {
+  border-left-color: var(--status-crit, #dc2626);
+}
+
+.scada-status .scada-status-banner.status-degraded {
+  border-left-color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-banner-top {
+  padding: 22px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+
+.scada-status .scada-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  background-color: var(--status-ok-bg, #dcfce7);
+  color: var(--status-ok, #15803d);
+  margin-bottom: 10px;
+}
+
+.scada-status .status-critical .scada-status-pill {
+  background-color: var(--status-crit-bg, #fee2e2);
+  color: var(--status-crit, #dc2626);
+}
+
+.scada-status .status-degraded .scada-status-pill {
+  background-color: var(--status-warn-bg, #fef3c7);
+  color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.scada-status .scada-banner-headline {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+}
+
+.scada-status .scada-banner-subline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.scada-status .scada-kpi-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scada-status .scada-kpi {
+  min-width: 78px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scada-status .scada-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #64748b);
+}
+
+.scada-status .scada-kpi-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+.scada-status .scada-kpi.kpi-critical .scada-kpi-value {
+  color: var(--status-crit, #dc2626);
+}
+
+.scada-status .scada-kpi.kpi-warning .scada-kpi-value {
+  color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-banner-bar {
+  padding: 10px 24px;
+  background-color: var(--bg-subtle, #f8fafc);
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.scada-status .scada-source-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+
+.scada-status .scada-source-badge.source-live {
+  color: var(--status-ok, #15803d);
+}
+
+.scada-status .scada-refresh-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background-color: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm, 6px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.scada-status .scada-refresh-btn:hover {
+  background-color: #e2e8f0;
+}
+
+/* Filter Toolbar */
+.scada-status .scada-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.scada-status .scada-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scada-status .scada-filter-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background-color: var(--bg-surface, #ffffff);
+  color: var(--text-body, #1e293b);
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.scada-status .scada-filter-btn:hover {
+  background-color: #e2e8f0;
+}
+
+.scada-status .scada-filter-btn.is-active {
+  background-color: var(--bg-header, #0f172a);
+  border-color: var(--bg-header, #0f172a);
+  color: #ffffff;
+}
+
+.scada-status .scada-filter-btn.is-active[data-filter="CRITICAL"] {
+  background-color: var(--status-crit, #dc2626);
+  border-color: var(--status-crit, #dc2626);
+}
+
+.scada-status .scada-filter-btn.is-active[data-filter="WARNING"] {
+  background-color: var(--status-warn, #b45309);
+  border-color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-visible-count {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-weight: 500;
+}
+
+/* Incident List */
+.scada-status .scada-incident-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.scada-status .scada-incident-item[hidden] {
+  display: none;
+}
+
+.scada-status .scada-incident-card {
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-left: 4px solid #475569;
+  border-radius: var(--radius-md, 10px);
+  padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scada-status .severity-critical .scada-incident-card {
+  border-left-color: var(--status-crit, #dc2626);
+}
+
+.scada-status .severity-warning .scada-incident-card {
+  border-left-color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-incident-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.scada-status .scada-asset-id {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.scada-status .scada-incident-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.scada-status .scada-node-id {
+  font-family: var(--font-mono, monospace);
+}
+
+.scada-status .scada-priority {
+  font-weight: 600;
+  color: var(--text-body, #1e293b);
+}
+
+.scada-status .scada-severity-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background-color: #475569;
+  color: #ffffff;
+}
+
+.scada-status .severity-critical .scada-severity-badge {
+  background-color: var(--status-crit, #dc2626);
+}
+
+.scada-status .severity-warning .scada-severity-badge {
+  background-color: var(--status-warn, #b45309);
+}
+
+.scada-status .scada-alert-message {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+.scada-status .scada-sop {
+  background-color: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-sm, 6px);
+  padding: 10px 14px;
+}
+
+.scada-status .scada-sop-summary {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+}
+
+.scada-status .scada-sop-body {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-body, #1e293b);
+  line-height: 1.55;
+}
+
+.scada-status .scada-incident-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+}
+
+.scada-status .scada-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  text-decoration: none;
+}
+
+.scada-status .scada-link:hover {
+  text-decoration: underline;
+}
+
+.scada-status .scada-empty-state {
+  background-color: var(--bg-surface, #ffffff);
+  border: 1px dashed var(--border-strong, #cbd5e1);
+  border-radius: var(--radius-md, 10px);
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+  font-size: 14px;
+}
+
+.scada-status .scada-empty-state[hidden] {
+  display: none;
+}

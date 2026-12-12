@@ -1,0 +1,30 @@
+{
+  "jcr:primaryType": "sling:OrderedFolder",
+  "jcr:createdBy": "admin",
+  "jcr:created": "Sat Dec 12 2026 01:47:13 GMT+0000",
+  "sling:resourceType": "scada/components/dashboard",
+  "inc-001": {
+    "jcr:primaryType": "nt:unstructured",
+    "sling:resourceType": "scada/components/incident",
+    "assetId": "COMP-04",
+    "severity": "CRITICAL",
+    "alertMessage": "High Discharge Pressure (145 PSI)",
+    "aiSop": "1. Verify suction valve position. 2. Check cooling water flow. 3. Initiate controlled bypass if pressure exceeds 150 PSI."
+  },
+  "inc-1797040526": {
+    "jcr:primaryType": "nt:unstructured",
+    "sling:resourceType": "scada/components/incident",
+    "assetId": "PUMP-02",
+    "severity": "WARNING",
+    "alertMessage": "Elevated Bearing Temperature (78.0 C) and Cavitation Noise",
+    "aiSop": "1. Inspect suction strainer differential pressure for partial blockage. 2. Verify lube oil level and cooling jacket flow rate. 3. Schedule vibration spectrum check and prepare standby pump PUMP-03."
+  },
+  "inc-1797040812": {
+    "jcr:primaryType": "nt:unstructured",
+    "sling:resourceType": "scada/components/incident",
+    "assetId": "TURB-01",
+    "severity": "WARNING",
+    "alertMessage": "Axial Shaft Vibration Above Threshold (6.4 mm/s RMS)",
+    "aiSop": "1. Compare thrust bearing metal temperatures across all pads in historian. 2. Reduce turbine load by 10% and monitor vibration trend over 15 minutes. 3. Notify rotating equipment engineer for phase and alignment review."
+  }
+}
