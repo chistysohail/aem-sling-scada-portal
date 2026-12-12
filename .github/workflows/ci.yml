@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-osgi:
+    name: Build & Test OSGi Bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scada-osgi-bundle
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: scada-osgi-bundle/pom.xml
+
+      - name: Build and test OSGi bundle
+        run: mvn -B clean package
+
+      - name: Verify OSGi JAR artifact
+        run: |
+          ls -la target/scada-osgi-bundle-*.jar
+          test -f target/scada-osgi-bundle-1.0.0.jar
+
+  test-simulator:
+    name: Test SCADA Simulator
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: simulator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest requests
+
+      - name: Run pytest
+        run: pytest -v
